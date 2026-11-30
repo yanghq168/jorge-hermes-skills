@@ -999,7 +999,7 @@ Related case-detail references:
 - `references/smtp-credential-failure-case-study.md` — full SMTP transcripts
 - `references/case-m-last-status-masking.md` — `last_status=ok` masking
 - `references/feishu-stale-thread-id-delivery-failure.md` — stale `omt_` thread_id
-- `references/outage-readme-template.md` — README entry template
+- `references/outage-readme-template.md` — README entry template. **🔴 2026-11-30 实测补充：「本会话改动」段只写已落盘的，未落盘的必须标「⏳ 待落盘」** —— 写「已改动」会让下一夜以为缺陷已修而静默复发；写盘后必须 grep 回读计数确认，**不要相信脚本的 print 输出**
 - `references/readme-append-truncation-disaster.md` — **2026-11-16 事故：「读-改-写」追加 README 把 822 行截成 513 行、14 段历史消失**。含 `read_file` 500 行静默截断的机制、`cat >>` / `open('a')` 的正确写法、**从 `~/.hermes/state.db` 的 `messages.tool_calls` 逐段还原**的完整代码（三个坑：JSON 转义层 / 按工具类型取值 / 同夜多候选去重）、以及三道追加后核验。⚠️ 只增不减的日志文件（outbox README / `topic_history.json` / `jobs.json`）**只追加，绝不读改写**
 - `references/qq-smtp-rate-limit-pitfall.md` — rate-limit variant
 - `references/script-not-found-case-study.md` — **path-resolution case study（2026-11-18 修订：原「绝对路径」修法已失效，软链接会被 resolve() 守卫拦截且会分裂状态文件；唯一可行解是 wrapper 文件）**

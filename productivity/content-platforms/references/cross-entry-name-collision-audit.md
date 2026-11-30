@@ -16,7 +16,29 @@
 
 **关键区分**：跨夜碰撞 = 同一个故事讲两遍；跨条目撞名 = **不同故事**用了同一个名字。前者 `verify_cross_night_collisions.py` 管，后者**无工具覆盖**。
 
-## 检测配方（只读，零生产污染）
+## 🔴 检测口径必须放宽到「姓相同 且 名字互为前缀」—— 不只是「全名相等」（2026-11-30 实测修正）
+
+**11-29 建的检测脚本按【全名相等】比对** ⇒ `老陈` vs `老陈头` 被判为「不同」而**漏报**。
+但读者把「老陈」和「老陈头」当成同一个人是**完全成立的**（同姓 + 名字是前缀关系 + 同为长文主角）⇒
+**11-29 那一轮「实质撞名 4 对 → 0 对」的结论是不完整的**：当晚还有**同姓但不同条目**的一对没修。
+
+**正确口径（三条同时满足才算撞名）**：
+
+| 条件 | 说明 |
+|---|---|
+| 姓相同 | `老陈` / `老陈头` / `陈大爷` / `陈阿姨` ⇒ 同一姓 |
+| 名字相同 **或** 一方是另一方的前缀 | `老陈` vs `老陈头` ⇒ 撞；`老周` vs `老周头` ⇒ 撞 |
+| 不同条目 | 跨条目（长文×长文 / 长文×微头条 / 微头条×微头条）都查 |
+
+**⚠️ 同姓本身不是缺陷** —— `李阿姨`（丧葬费）与 `李婶`（理疗骗局）同姓但**不互为前缀、身份可分辨** ⇒ 不是撞名。
+`赵大爷` / `赵老师` / `赵叔` / `赵阿姨` 四处同姓也属正常（姓氏池就那么大）。
+**判别关键是「名字互为前缀」或「全名相同」**，不是「同姓」。
+
+**为什么必须查长文×长文（跨夜）**：长文池 10 条 ÷ 1 条/晚 ⇒ 约 **10 夜一轮换** ⇒
+两个长文方向撞名会在**隔约 10 夜的两次投递**里先后出现，读者回看会当成同一人。
+11-29 的纪律第 1 条虽然写了「必须做全组合」，但**脚本实现只做了长文×微头条 + 微头条×微头条**（`bad` 那一行只遍历 `ln`×`mn`）⇒ 长文×长文实际漏查。
+
+### 正确的全组合检测实现
 
 ```python
 import importlib.util, sys, re, itertools
@@ -26,25 +48,40 @@ def load(p, n):
 g = load('/home/ubuntu/.hermes/cron/scripts/toutiao-article-daily.py', 'gen')
 
 PROTO = re.compile(r'(老[一-鿿]头|老[一-鿿][一-鿿]?大爷|老[一-鿿][一-鿿]?|'
-                   r'[一-鿿]大爷|[一-鿿]阿姨|[一-鿿]婶|赵叔|吴老师)')
+                   r'[一-鿿]大爷|[一-鿿]大妈|[一-鿿]阿姨|[一-鿿]婶|赵叔|吴老师)')
 LK = ('title','hook','story_a','story_b','story_a_dialogue','story_a_ending','story_b_ending')
 MK = ('title','hook','content','micro_dialogue')
 
 def body(t):
     return '\n'.join(str(t.get(k,'') or '') for k in LK + MK)
 
-ln = {t['direction']: set(PROTO.findall(body(t))) for t in g.TOPICS_POOL}
-mn = {t['direction']: set(PROTO.findall(body(t))) for t in g.MICRO_TOPICS_POOL}
-
 # ⚠️ 必须有白名单：通用亲属称谓不是人名
 WHITELIST = {'老伴','老伴走','老伴的','老伴没','老伴说','老伴住','老伴在','老伴问',
              '老伴提','老伴交','老伴按','老伴哭','老伴才','老伴买','老两口','老太太',
              '老人','老师','老的','老院','老房','老人一','老人出'}
-bad = [(ld, md, sorted((ln[ld] & mn[md]) - WHITELIST))
-       for ld in ln for md in mn if (ln[ld] & mn[md]) - WHITELIST]
+
+def surname(nm):          # 老陈头 -> 陈 ; 赵叔 -> 赵
+    return nm[1] if nm.startswith('老') else nm[0]
+
+def collides(a, b):       # 撞名判据：同姓 且（名字相同 或 一方是另一方前缀）
+    if surname(a) != surname(b):
+        return False
+    ga, gb = a[1:] if a.startswith('老') else a, b[1:] if b.startswith('老') else b
+    return ga == gb or ga.startswith(gb) or gb.startswith(ga)
+
+ln = {t['direction']: set(PROTO.findall(body(t))) for t in g.TOPICS_POOL}
+mn = {t['direction']: set(PROTO.findall(body(t))) for t in g.MICRO_TOPICS_POOL}
+
+# ✅ 三种组合全查（含长文×长文 跨夜）
+allp = {**{k: ('L', v) for k, v in ln.items()}, **{k: ('M', v) for k, v in mn.items()}}
+bad = []
+for (d1, (k1, n1)), (d2, (k2, n2)) in itertools.combinations(allp.items(), 2):
+    hits = sorted({(a, b) for a in n1 - WHITELIST for b in n2 - WHITELIST if collides(a, b)})
+    if hits:
+        bad.append((d1, d2, hits))
 ```
 
-**白名单是必须的** —— 当晚首次跑出 4 对假阳性（`老伴说`/`老伴的`/`老伴没` 全是「老伴」被正则切碎的碎片，不是人名）。
+**白名单是必须的** —— 11-29 首次跑出 4 对假阳性（`老伴说`/`老伴的`/`老伴没` 全是「老伴」被正则切碎的碎片，不是人名）。
 
 ## 修法：只改名字，不动任何数字链
 
@@ -77,10 +114,69 @@ bad = [(ld, md, sorted((ln[ld] & mn[md]) - WHITELIST))
 - **敏感词漏网**：`张伟拿着房本逼老伴按了手印` —— 用户规范 `逼 → 让`。改为 `硬让老伴按了手印`（保留胁迫语义，去攻击性词）。**注释里的「逼近」不算漏网**，回读时按正文口径判定。
 - **性别/称谓链断裂**：三个孩子是「2 子 1 女」但写「兄弟三个」⇒ 改 `兄妹三个`（中文「兄妹」男女通用，比「姐弟三个」更稳）。
 
+## 2026-11-30 实测：修正后的口径又抓到 2 对（11-29 那轮漏掉的）
+
+| # | 条目 A | 条目 B | 撞的名 | 性质 | 修法 |
+|---|---|---|---|---|---|
+| 8 | 兄弟姐妹（老陈 82 岁，故事B 主角） | 遗产分配（老陈头 72 岁，故事A 主角） | 老陈 / 老陈头 | **真缺陷**（同姓 + 名字前缀 + 同为长文主角） | 老陈 → **老陶**（含扩写段 4 处） |
+| 9 | 晚年孤独（老王 75 岁，故事A 主角） | 远居赡养（隔壁老王，故事A 配角） | 老王 | **真缺陷**（**全名完全相同**） | 老王 → **老孟**（含扩写段 6 处） |
+| 10 | 丧葬费（李阿姨） | 理疗骗局（李婶） | 同姓李 | **非缺陷**（同姓但名字不互为前缀、身份可分辨） | 不改 |
+| 11 | 多个 | 退休金差（赵阿姨）等 | 同姓赵 | **非缺陷**（姓氏池就那么大，名字可分辨） | 不改 |
+
+**新名占用检查**（`老陶`/`老孟` 在三个源文件均 **0 次占用**；「陶」「孟」单字也 0 次）：
+
+```bash
+for s in 陶 孟; do
+  echo "$s: $(grep -o "$s" toutiao-article-daily.py toutiao_topics_extra.py toutiao_story_extensions.py | wc -l)"
+done
+```
+
+### 🔴 改名必须用「块级作用域替换」，不能全文件 `replace()`（2026-11-30 实测踩坑）
+
+**全局 `src.replace('老陈', '老陶')` 会误伤另一个条目** —— `老陈` 同时是**遗产分配**的主角（`老陈头`）和**兄弟姐妹**的主角。
+若全局替换，遗产分配一侧的 `老陈头` 会变成 `老陶头`（连带该条目的钩子 / 扩写段 3 处 / 配图描述）⇒ **改坏本来正确的条目**。
+
+**正确做法：限定在该条目的块区间内替换。** 先用 `grep -n '"direction":'` 确认块边界顺序，再按「起始标记 → 下一个标记」切片：
+
+```python
+def replace_in_block(text, start_marker, end_marker, old, new):
+    """在 [start_marker, end_marker) 区间内替换 old->new，其余不动。"""
+    i = text.index(start_marker)
+    j = text.index(end_marker, i) if end_marker else len(text)
+    seg = text[i:j]
+    return text[:i] + seg.replace(old, new) + text[j:], seg.count(old)
+
+# toutiao_topics_extra.py（按 "direction" 标记切块）
+src, n1 = replace_in_block(src, '"direction": "兄弟姐妹"', '"direction": "再婚财产"', '老陈', '老陶')
+src, n2 = replace_in_block(src, '"direction": "远居赡养"', '"direction": "隔代育儿"', '老王', '老孟')
+
+# toutiao_story_extensions.py（按字典 key 切块，key 顺序与主池不同，要单独确认）
+src, n3 = replace_in_block(src, '"兄弟姐妹": (', '"再婚财产": (', '老陈', '老陶')
+src, n4 = replace_in_block(src, '"远居赡养": (', None, '老王', '老孟')   # 末块 end_marker=None
+```
+
+**⚠️ 两个文件块的边界标记不同**：`topics_extra` 用 `"direction": "…"`，
+`story_extensions` 用 `"…": (`（字典 key）⇒ **不能把主池的标记串复制过去**。
+
+**⚠️ 断言要在写入前做**：`assert src.count(anchor) == 1`（锚点唯一）+ `assert src.count(new) == 0`（新串尚不存在）。
+本会话首版脚本把 `old` 和 `new` 写成了同一个字符串（错别字修复的 `取得回来`→`取回来` 实际要删「得」字），
+被 `assert new 已在` 挡住 ⇒ **幸免于一次「修了个寂寞」的静默失败**。断言失败即中止，**不得跳过**。
+
+### ⚠️ 错别字修复的坑：先确认「对的那个字」是什么
+
+`未必取得回来` → `未必取回来`（删「得」）。若把 `new` 写成 `未必取得回来`（= old），
+`assert src.count(new) == 0` 会失败；若跳过断言，则等于「修了个寂寞」还消耗了一次产物检查。
+**改错别字前先 grep 全文同类表达取口径**：
+本条 `story_a_dialogue` 写的是「你存进去就能**取出来**」⇒ 观点段的正确形态是「**取回来**」（同义、同一动作链），
+不是「取得回来」（= 取得 = 获得，语义完全不同）。
+
 ## 纪律
 
 1. **撞名检测必须做全组合**：`长文×微头条` + `微头条×微头条` + `长文×长文`，不能只做其中一种。
 2. **白名单必须显式列出**通用亲属称谓，否则假阳性率极高。
 3. **改名前先跑一遍占用检查**（全称 + 单字），改名后跑**跨池唯一性复检**。
-4. **扩写段同步** —— 跨文件改名是最容易只改一半的地方。
+4. **扩写段同步** —— 跨文件改名是最容易只改了一半的地方。
 5. **已投递稿不补发**：修复从该选题下次被 LRU 抽到时生效（长文约 10 夜后、微头条约 5 夜后），报告里要写明这一点。
+6. **撞名判据 = 同姓 且（名字相同 或 一方是另一方前缀）**，不是「全名相等」也不是「同姓」。
+7. **改名用块级作用域替换**，禁用全文件 `replace()` —— 同一个人名常同时是两个不同条目的主角。
+8. **写盘前断言锚点唯一 + 新串不存在**；断言失败必须中止，不得绕过。

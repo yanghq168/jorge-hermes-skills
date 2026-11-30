@@ -107,6 +107,30 @@ grep -n "^## " "$path" | tail -3   # last three headings continuous
 grep -cP '\x{FFFD}' "$path"     # mojibake must be 0
 ```
 
+## 🔴 The README must state ONLY what actually landed (2026-11-30 实测踩坑)
+
+**症状**：本会话把「本会话改动 3 个生产源文件：X / Y / Z」写进了当天的 README 段落，
+但实际**只有 1 个文件落盘**（其余 2 个因锚点编码写错在写入前中止）。
+下一夜会话读到 README 会以为三处都已修好 ⇒ **把「已落地」和「计划落地」搞混 ⇒ 缺陷静默复发多晚**。
+
+**规则**：
+
+1. **README 的「本会话改动」段只写已落盘的**。未落盘的项要么当场修好，要么明确写成
+   `- ⏳ 待落盘：<文件> <条目>（锚点 <字串>，失败原因 <原因>）` —— **不要写成「已改动」**。
+2. **写盘后必须回读验证**，而不是相信脚本的 print 输出：
+   ```bash
+   # 逐文件统计改动前后计数
+   for f in 三个源文件; do echo "$f: 老陈=$(grep -c 老陈 $f) 老陶=$(grep -c 老陶 $f)"; done
+   ```
+   若某个文件的计数没变 ⇒ **该文件的改动没落盘**，README 必须如实标注。
+3. **「改动落地」和「修复生效」是两件事** —— README 里写「已落盘」不等于「读者看得到」：
+   已投递的产物仍是修复前版本（这属于正常纪律，见 Case R），但要写明「修复从该选题下次 LRU 抽到时生效」。
+4. **锚点/编码类失败必须在 README 里留痕**（哪怕改法本身没落地）——
+   否则下一夜会重复踩同一个坑，且会误以为「上一夜已经修过了」。
+
+**教训**：README 是**跨会话唯一真相源**。写进去的每一个「已做」都会被下一夜当成既成事实 ⇒
+**宁少勿多**：不确定的写成「待落盘」，确定落盘的才写「已改动」。
+
 ## 🔴 Backfilling a MISSING night (2026-11-25 实测)
 
 A night can be **entirely missing** from the README — not because the cron didn't fire,

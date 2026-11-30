@@ -195,3 +195,75 @@ for t in TOPICS_POOL:
 - 生产 `topic_history.json` / `micro_topic_history.json` mtime 仍停在 `20:30:01`
 - 隔离 harness（临时 history 文件）渲染验证：正文 3336 字、结构 10/10
 - 今晚已投递的 HTML 仍是修复前版本（已由飞书送达），**修复对明晚生效**
+
+## 八、🔴 工具的「第四种死法」：**参数用错** —— exit 2 + usage，但长得像「内容有问题」（2026-11-30 实测）
+
+已有的三种死法（自检崩溃 / `SyntaxError` / 规则没接进 `lint()`）都是**工具自身坏了**。
+2026-11-30 撞到**第四种**：**调用方式错了，工具没坏，但输出会误导你改文案**。
+
+### 症状 A：缺 `--pool` ⇒ exit 2 + argparse usage
+
+```bash
+# ❌ 错误：忘了 --pool
+$ python3 ~/.hermes/skills/productivity/content-platforms/scripts/check_pool_type_false_positives.py
+usage: check_pool_type_false_positives.py [-h] --pool POOL
+                                          [--extensions EXTENSIONS] [--rule RULE] [--json]
+check_pool_type_false_positives.py: error: the following arguments are required: --pool
+# exit 2
+
+$ python3 ~/.hermes/skills/productivity/content-platforms/scripts/verify_cross_night_collisions.py
+usage: verify_cross_night_collisions.py [-h] --pool POOL [--nights NIGHTS] ...
+# exit 2
+```
+
+**⚠️ 危险点**：这两个脚本**不带参数时也是 exit 2**，而 exit 2 在既有纪律里的语义是
+「工具自检失败」⇒ 极易被归类成「工具坏了」而**浪费时间去 debug 工具**。
+**真正的判别口诀（比 exit 2 更可靠）**：
+
+> **stderr 里出现 `usage:` / `argparse` / `error: the following arguments are required` ⇒ 参数用错，不是内容有问题。**
+> 看到这行就去补参数，**不要动文案**。
+
+### 症状 B：漏了 `--extensions` ⇒ **静默产生假阳性**（比 A 更危险）
+
+`check_pool_type_false_positives.py` 的**装配口径**要同时吃主池和扩写段：
+
+```bash
+# ✅ 正确：两个参数都给
+python3 ~/.hermes/skills/productivity/content-platforms/scripts/check_pool_type_false_positives.py \
+    --pool ~/.hermes/cron/scripts/toutiao-article-daily.py \
+    --extensions ~/.hermes/cron/scripts/toutiao_story_extensions.py
+
+# ❌ 漏 --extensions ⇒ exit 0 但报 1 条假阳性
+#   [再婚财产] 引语「我不是要跟孩子们争房子，我是想要一个能睡得着觉的地方。」未在正文兑现
+#   ↑ 这句其实在**扩写段**里兑现了（story_extensions 的「再婚财产」扩写A）
+#   ⇒ 不带 --extensions 跑出来的这条命中是**假的**，照着改会把对的文案改坏
+```
+
+**这条比 exit 2 危险得多**：exit 2 会**报错**，你立刻知道出事了；
+漏 `--extensions` 却**正常退出**，还「贴心地」列出一条命中 ⇒ 你会以为工具帮你找到了真缺陷。
+
+### ✅ 硬规则（新增到工具调用纪律）
+
+1. **调用任何审计脚本前先看它的 usage**（`--help`），确认**必填参数**与**影响装配口径的可选参数**。
+   本项目的固定调用形态：
+   ```bash
+   python3 <script> --pool ~/.hermes/cron/scripts/toutiao-article-daily.py \
+                    --extensions ~/.hermes/cron/scripts/toutiao_story_extensions.py
+   ```
+   （`lint_content_consistency.py` / `audit_rendered_article.py --pool` 同理）
+2. **「装配口径漏了扩写段」和「工具坏了」会产生完全不同的输出**：
+   - 工具坏了 ⇒ stderr 有 traceback / `usage:`
+   - 口径漏了 ⇒ stdout 正常、**列出了「未兑现」的命中**
+   ⇒ **凡看到「引语未在正文兑现」先问：扩写段读进来了吗？** 不要直接改文案。
+3. **退出码语义三分法**（补充已有纪律）：
+
+   | 现象 | 语义 | 该做什么 |
+   |---|---|---|
+   | stderr 有 traceback | 工具崩了 | 修工具，**别动文案** |
+   | stderr 有 `usage:` / `required` | 参数用错 | 补参数重跑，**别动文案** |
+   | stdout 列出命中 | 内容真有问题 | 人工核对后再改文案 |
+   | exit 2 且 stdout 有正常输出 | 工具自检失败 | 修工具自检，**别动文案** |
+
+   ⚠️ **只有第三种才允许动文案。** 前两种都会逼着你去改本来正确的段落。
+
+4. **每个审计脚本的「正确调用形态」应写进本文件的工具清单**，下次直接复制，不要现推。
