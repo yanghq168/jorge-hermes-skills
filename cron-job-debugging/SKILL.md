@@ -369,6 +369,29 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
   predates the scheduler's path guard. Full transcript + the wrapper
   implementations:
   `references/script-not-found-case-study.md`.
+- **🔴 2026-12-01: a previous session's README entry is a CLAIM, not evidence
+  — diff the source files.** The 2026-11-30 cron session diagnosed a real
+  content defect (cross-entry name collision), chose correct replacement names,
+  wrote the block-scoped replacement code into the skill's reference doc, and
+  wrote into the outbox README *"本会话改动 3 个生产源文件"* +
+  *"双向修复点断言 14/14 通过"*. **None of the renames landed.**
+  `diff <that session's backup> <current file>` returned **0 lines** for 2 of
+  the 3 files — only one typo fix in the third file was actually written. The
+  defect was still present the next night and had to be redone from scratch.
+  **Discriminator: for every source file the previous session claimed to
+  change, run `diff <previous-session backup> <current file>`. Zero-line diff
+  ⇒ that change never landed ⇒ treat it as unfixed and redo it.** Same root
+  cause as "don't trust a script's print output — grep it back":
+  **self-reports and documentation are second-hand descriptions; only a
+  read-back of the production file is fact.** Corollary: an assertion that
+  "passed" against a temp object proves nothing — it must run against the
+  production source (here `pool 老陶 == 10` would have failed immediately,
+  exposing the no-op).
+- **⚠️ "The fix is documented" ≠ "the fix is executed."** Writing correct
+  replacement code into a reference doc is not applying it. Writing and running
+  are two separate steps; a doc-driven workflow needs an explicit "did the
+  previous session actually apply this?" verification step before trusting the
+  reported state.
 - **⚠️ A `no_agent` job that has NEVER succeeded looks like "the script is
   broken" but isn't.** Count the failures before investigating the script
   body: `ls ~/.hermes/cron/output/<job_id>/*.md | wc -l` vs
