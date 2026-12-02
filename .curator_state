@@ -1,9 +1,9 @@
 {
-  "last_report_path": "/home/ubuntu/.hermes/logs/curator/20261125-012235",
-  "last_run_at": "2026-11-25T01:22:35.372632+00:00",
-  "last_run_duration_seconds": 614.060598,
-  "last_run_summary": "auto: no changes; llm: Consolidation pass complete.\n\n## Summary\n\nThe candidate set was **3 agent-created skills** — unusually small for a consolidation pass, so the work was not \"split siblings into a new umbrella\" but **the harder and more valuable job: fixing t…",
+  "last_report_path": "/home/ubuntu/.hermes/logs/curator/20261202-015704",
+  "last_run_at": "2026-12-02T01:57:04.627208+00:00",
+  "last_run_duration_seconds": 135.549428,
+  "last_run_summary": "auto: no changes; llm: All 11 scripts compile, all packages clean.\n\n## Curator pass summary\n\n**Candidate set: 3 agent-created skills.** I scanned for prefix clusters (`hermes-*`, `gateway-*`, `codex-*`, `pr-*`, `*-salvage`, etc.) — **none exist**. The three names…",
   "last_run_summary_shown_at": null,
   "paused": false,
-  "run_count": 26
+  "run_count": 27
 }

@@ -46,6 +46,8 @@ delivered fine but the *report session* died).
 | 22 | **🔴 Lesson 21 alone was not enough — the same thing happened again on 2026-11-22 (failure #90).** A *policy sentence* has no forcing function; defect-hunting (visible, rewarding) always crowds out the README append (silent chore). ⇒ **Make the README append tool-call #1, before any diagnostic.** Also: pipe noisy audit tools to a file and print only the verdict line (`> /tmp/x.txt 2>&1; echo "EXIT=$?"; tail -6 /tmp/x.txt`) to buy context, and **verify delivery by read-back** (Feishu `message.get` → assert `content.file_name` matches tonight's artifact, not just `msg_type=file`). | Case Q-2026-11-22 below |
 | 23 | **🔴 The README-append discipline was still not followed on 2026-11-22 — the REAL cause was a self-inflicted tool failure.** `skill_manage` refused to write `SKILL.md` (`content is 100,314 characters (limit: 100,000)`) and the agent retried the same rejected call 3× until the iteration cap (60/60) killed the session ⇒ `last_status=error` with the **report body** stuffed into `last_error`. ⇒ **A rejected write must never be retried verbatim; shrink the target file or move detail to `references/`.** Keep this SKILL.md ≤ 75k chars. | Case Q-2026-11-23 below |
 | 24 | **🔴 2026-11-23: a 6-night README gap (11-18 → 11-23) and a false-positive audit finding in the same session.** ① README had to be backfilled with **6** entries at once (heading count 42 → 48) — backfill discipline must cover **every** missed night, and every backfilled night's facts must be re-read from its artifacts (not the previous session's conclusions). ② `check_pool_type_false_positives.py` run **without `--extensions`** reported a hook quote as "unfulfilled" — the quote was in `toutiao_story_extensions.py`. **Omitting a checker input file manufactures false positives, and false positives are worse than misses** (they induce editing correct copy). | Case Q-2026-11-23 below |
+| 25 | **🔴 2026-12-02: "已修复" is a state to RE-VERIFY, not a conclusion to inherit — and a ✅ exemplar in a reference doc is not evidence of correctness.** A title's **fact noun** was fixed on 11-22 but its **fact subject** stayed wrong; the fixed string was written into the skill's reference doc as a ✅ exemplar, the next session trusted the label and skipped re-checking ⇒ the defect survived **11 nights**. ⇒ A string fixed in a previous session must re-pass the **full** check list, not just the check that originally caught it; and when writing a ✅ example, note **which dimension** was verified so a later session knows what is still unverified. The outbox README's 「本会话改动」 block is a claim of the same kind ⇒ `diff` it against the previous backup before treating a defect as closed. | SKILL.md Pitfalls + Case Q-2026-12-02 below; content side in `productivity/content-platforms/references/golden-label-region-granularity-and-quantifier-chains.md` (variant ③-b) |
+| 26 | **🔴 2026-12-02: a scanner hit can only be adjudicated if the scan's ASSEMBLY is correct.** The field-level echo scan reported 5 hits; 2 were design constraints (hook/title quote = the promise being fulfilled) and 3 real — but only after fixing the scan itself: building `story_a = story_a + ext_a` *and* listing `ext_a` separately made every ext↔story_a pair compare the ext text against itself. **Correct assembly = `story_a` (bare) and `ext_a` (separate), ext counted once.** ⇒ A scan that double-counts a field cannot be adjudicated — fix the scan before acting on its hits, or you will edit correct copy to satisfy a phantom hit. | Case Q-2026-12-02 below |
 
 ---
 
@@ -814,6 +816,121 @@ $ python3 check_pool_type_false_positives.py --pool .../toutiao-article-daily.py
 | 53-88 | Skip | NO | Yes + read-back | Yes | **Yes — mandatory** | Yes |
 | 89-90 | One confirmation | NO | Yes + read-back | Yes | **Yes — +N, not +1** | Yes |
 | **91 (today)** | One confirmation (3-port sweep) | NO | **Yes — read back** | **Yes — one FP corrected** | **Yes — +6, verified** | Yes |
+
+## Case Q-2026-12-02 — 100th consecutive failure: the README-append discipline finally held, and a "✅ fixed" example in the skill doc was still broken
+
+The `toutiao-article-daily.py` cron failed for the **100th consecutive night** (since
+2026-09-27). Same revoked auth code, same explicit 535, same Case H dispatch. What was
+genuinely new was on the **process** side: the README-append discipline (the thing that
+had failed on 11-21, 11-22, and 11-23) **held on the first try**, and the content audit
+caught a defect that the *skill's own reference document* had recorded as already fixed.
+
+### 🔴 Lesson 1 — The README append must be tool-call #1, and it worked
+
+Case Q-2026-11-22 established the rule ("the README append is tool-call #1, not the last
+one") after the same lesson had been stated on 11-21 and ignored. This session it was
+**executed literally**: the append happened as the 4th tool call of the session, before
+any probing, any audit, and any content editing.
+
+Verification of the append (all three, per the template):
+- heading count **56 → 57** (= +1, exactly one night appended)
+- last three headings continuous: `2026-11-30（第98天）` / `2026-12-01（第99天）` / `2026-12-02（第100天）`
+- a second `### 2026-12-02 内容修复` block was appended afterwards with the fix details
+
+⇒ **The discipline works when it is a numbered action, not a policy sentence.** The
+difference vs 11-21/11-22 was that this session treated the append as a *precondition* for
+the rest of the work rather than as a closing chore.
+
+### 🔴 Lesson 2 — A "✅ fixed" example in the skill's own reference doc was still defective
+
+Tonight's long article was 《62岁老伴要再婚，把房子改成了新伴侣的名字…》(再婚财产).
+The manual read-through found the title asserted that **the deceased spouse** was
+getting remarried, while the body has the **protagonist himself** remarrying (老伴 died
+5 years ago; 孙阿姨 is 4 years younger).
+
+The title had been **already "fixed" on 11-22** — the reference doc
+`content-platforms/references/golden-label-region-granularity-and-quantifier-chains.md`
+lists it as the ✅ exemplar:
+
+```
+✅ 「62岁老伴要再婚，把房子改成了新伴侣的名字，大女儿把老人告上了法庭」
+```
+
+The 11-22 fix corrected the **fact noun** (「婚前」→「要再婚」) but left the **fact
+subject** wrong. It was written into the doc as a success, and the next session trusted
+that label and skipped re-checking it — the defect survived **11 nights**.
+
+⇒ **Rules:**
+1. **「已修复」是一个需要重新验证的状态，不是一个可以继承的结论。** A title (or any
+   string) that was fixed in a previous session must re-pass the *full* check list —
+   the specific check that caught it, not just the one that was fixed.
+2. **A ✅ example in a reference document is not evidence of correctness** — it is
+   evidence that *someone wrote it down*. When writing a ✅ example, note **which**
+   dimension was verified, so a later session knows what is still unverified.
+3. **Fact-noun checks must cover the SUBJECT too**, not just the predicate.
+   Title subjects (老伴 / 儿子 / 儿媳 / 老头) are as much "fact nouns" as 婚前 is, and
+   `HOOK_PROMISE` covers none of them.
+
+The reference doc was patched the same session (new variant ③-b) so the next reader sees
+the corrected example plus the half-fix trap.
+
+### 🔴 Lesson 3 — Adjudicating scanner hits needs the **assembly** rule, not just the field list
+
+The field-level 8-char echo scan reported 5 hits pool-wide. Three of them were
+**real defects**, two were **design constraints** — but only after correcting a bug in the
+scan itself:
+
+- **Scan bug (ext counted twice)**: building `story_a = story_a + ext_a` and *also*
+  listing `ext_a` as a separate field made every ext↔story_a pair report a hit that
+  was really just the ext text compared against itself. The correct assembly is
+  `story_a` (bare) and `ext_a` (separate), with **ext_a counted once**.
+- **After the fix**, the remaining hits split cleanly:
+  - `赡养义务 hook↔story_a` — **design constraint**: the hook's quoted search phrase
+    「老人养老院一个月多少钱」 *must* appear in the body (it is the promise being
+    fulfilled). Keeping it is correct.
+  - `亲戚恩怨 hook↔story_a` — **real prose-level echo** (9 chars, hook's ending sentence
+    duplicated in the body's last line) ⇒ fixed by changing the prose, not the hook.
+  - `房产纠纷 title↔story_a_dialogue` — **design constraint**: the title's quoted line
+    「这房子是我们的，你凭什么住」 is the payload of the story.
+
+⇒ **Reusable rule:** a field-pair echo is a defect only when the two fields are
+*different kinds* of content (prose↔prose). When one side is a **quote that is itself
+the promise** (hook quote / title quote), the overlap is the mechanism of fulfilment,
+not a defect. The skill's existing 「引语级重叠 = 设计约束 vs 散文级重叠 = 真缺陷」
+rule already says this — the new part is the **assembly correctness** prerequisite:
+you cannot adjudicate hits from a scan that double-counts a field.
+
+### Today's run (2026-12-02, failure #100)
+
+- **Generated**: 长文《62岁**老人**再婚，把房子改成了新伴侣的名字，大女儿把老人告上了法庭》(再婚财产) + 微头条《儿子把我的工资卡收走了…》(工资卡) + 《孙子才上一年级，儿媳给我列了三条规矩…》(隔代育儿)
+- **Cron trigger**: classic crontab fired **exactly once** at 20:30:01 (both history files' mtime = 20:30:01) ⇒ **0 additional runs** (Case R). The README append + the read-back + the audit + the fixes all happened **without re-running the production script**.
+- **Artifact**: `outbox/toutiao/20261202_2030_再婚财产.html` (32368 B; body **3363 CJK** / article 3805; structure **10/10**; 7 image blocks; 13 hashtags; micro `content` 10/10 inside 150–250) + `PENDING_20261202.html` + `STANDBY_20261202.txt`.
+- **Feishu delivery**: SUCCESS + **read back** — `message_id=om_x100b7e34ba3ecc88dd118b1c57b19e0`, `success=True`, `code=0`, `msg_type=file`, `deleted=False`, `file_name=20261202_2030_再婚财产.html`.
+- **SMTP**: still dead (day 100). TLS connect OK, `login()` → `SMTPServerDisconnected` in **<1s** ⇒ credential, not network (Case J fingerprint). One confirmation probe only.
+- **Audit suite** (exit codes read separately): `audit_rendered_article.py` exit 0 · `lint_content_consistency.py` exit 0 (20 topics + 10 extensions) · `check_pool_type_false_positives.py` exit 0 (无命中) · `scan_pool_defects.py` exit 0 · `verify_cross_night_collisions.py` exit 0 (**0/60**, guard 6 ≥ rotation 5, 10/10 coverage both pools) · `py_compile` ×3.
+- **Content defects found by hand despite every light green**: **3** — (①) title fact-subject mismatch (再婚财产), (②) hook sentence verbatim repetition in `ext_a` (再婚财产), (③) prose-level echo hook↔body (亲戚恩怨). All three fixed in source; details in `content-platforms/references/golden-label-region-granularity-and-quantifier-chains.md` (new variant ③-b) and in `outbox/toutiao/README.md`.
+- **Fix verification**: isolated harness (real production functions, temp history), **7/7 assertions** — old strings absent / new strings present / `HOOK_PROMISE` still fulfilled / hook-sentence repetition = 0 / title numerals still fulfilled / micro CJK all in [150,250].
+- **Production zero-pollution**: artifact count = 1; both history mtimes still 20:30:01 ⇒ the session did **not** re-run the production script.
+- **Credential**: unchanged dead code. `config.yaml` (`mail.smtp_pass`) and `~/.hermes/.env` (`QQ_EMAIL_AUTH_CODE`) hold the **same** string ⇒ **9 scripts** share it. One rotation restores all nine; then `scripts/resend_outbox_html.py toutiao --all` back-fills.
+- **NOT DONE**: tonight's delivered copy (Feishu attachment + outbox HTML) is the **pre-fix** version — the fixes land on the next scheduled run. No re-send (a re-send would duplicate delivery).
+
+### Refined decision rule at N≥100
+
+| Failure count | Probe? | Article inline? | Feishu attachment? | Content audit? | README? | Fix verification? |
+|---|---|---|---|---|---|---|
+| 1-9 | Yes | Yes | Yes | Yes | Yes | Yes |
+| 10-29 | Skip | NO | Yes + read-back | Yes | Yes | Yes |
+| 30-52 | Skip | NO | Yes + read-back | Yes | Yes | Yes |
+| 53-88 | Skip | NO | Yes + read-back | Yes | **Yes — mandatory** | Yes |
+| 89-90 | One confirmation | NO | Yes + read-back | Yes | **Yes — +N, not +1** | Yes |
+| 91 | One confirmation | NO | Yes + read-back | Yes | Yes | Yes |
+| **100 (today)** | One confirmation | NO | **Yes — read back** | **Yes — 3 defects fixed** | **Yes — tool-call #4, verified** | **Yes — 7/7 assertions** |
+
+### The one-line rule to carry forward
+
+> **"Already fixed" is a claim to re-verify, not a fact to inherit.** When a previous
+> session's fix is a *string*, the next session must re-run the **full** check on that
+> string — the fix closed one hole and may have left the neighbouring one open.
 
 ## Case M — `last_status=ok` masks delivery failure (2026-09-14)
 Full case text: `references/case-m-last-status-masking.md`. Core lesson: when a cron script

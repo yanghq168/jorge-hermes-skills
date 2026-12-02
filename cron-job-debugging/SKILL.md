@@ -387,6 +387,25 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
   "passed" against a temp object proves nothing — it must run against the
   production source (here `pool 老陶 == 10` would have failed immediately,
   exposing the no-op).
+- **🔴 2026-12-02: "已修复" is a state to RE-VERIFY, not a conclusion to inherit.**
+  The 2026-11-22 session fixed a title's **fact noun** (「婚前」→「要再婚」) but
+  left its **fact subject** wrong (「老伴」— the spouse had been dead 5 years;
+  the protagonist himself was remarrying). It then wrote the result into the
+  skill's reference doc as a **✅ exemplar**. The next session trusted that
+  label, skipped re-checking it, and the defect survived **11 nights** until
+  a hand read-through caught it. Two rules:
+  1. **A ✅ example in a reference document is not evidence of correctness** —
+     it is evidence that *someone wrote it down*. When writing a ✅ example,
+     note **which dimension was verified**, so a later session knows what is
+     still unverified.
+  2. **A string fixed in a previous session must re-pass the FULL check list**,
+     not just the check that originally caught it. The fix closed one hole and
+     may have left the neighbouring one open.
+  ⇒ **Corollary for the outbox README**: the "本会话改动" block is a claim too.
+  Verify it with a `diff` against the previous night's backup before treating
+  a defect as closed. See `references/case-log-chronic-outage.md` Case
+  Q-2026-12-02 and `references/outage-readme-template.md` (which already
+  requires marking un-landed edits as 「⏳ 待落盘」).
 - **⚠️ "The fix is documented" ≠ "the fix is executed."** Writing correct
   replacement code into a reference doc is not applying it. Writing and running
   are two separate steps; a doc-driven workflow needs an explicit "did the
