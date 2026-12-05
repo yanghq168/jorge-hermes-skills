@@ -1033,6 +1033,34 @@ Related case-detail references:
 - `productivity/content-platforms/references/golden-echo-and-label-provenance-audit.md` — **金句复读 + 金句标签对不上实际出处（第九类跨字段失配）**：同一句金句在 viewpoint/action/结局里被整句复读 → 读者在同一篇里看到同一段话连说两遍；且模板把 `golden1/2/3` 标成【故事A结尾】/【故事B结尾】/【文章结尾】，但金句是按**池槽位**写的、不是按**实际出处**写的 —— 14 条长文实测 0 条真落在标注位置。2026-11-08 实测命中 27 处，全程绿灯。**2026-11-08 已落地 `GOLDEN_ECHO` 规则**（实测会 fire）。通用教训：「摘要卡 + 正文」型结构天然产生复读缺陷，规则要按「跨字段重复」查而不是按「字段内自洽」查
 - `productivity/content-platforms/references/cross-field-defect-detection.md` — **缺陷十三/十四/十五「跨字段·跨夜失配」**：跨夜同故事碰撞（`SHADOW_MAP` 只挡当晚，挡不住「前一晚的长文 == 今晚的微头条」，60 天模拟 20%）、钩子整句在正文里逐字复读（`HOOK_PROMISE` 只查「有没有兑现」）、金句出处标注对不上实际出处（9/20 不符）。含**守卫夜数调参表**（3/3 碰撞 0/60 且两池覆盖 10/10；5/5 会把微头条覆盖压到 4/10）、**检测与修复代码**、以及「必须调用真实生产函数而不是在测试脚本里复刻逻辑」的踩坑
 - `productivity/content-platforms/scripts/check_pool_type_false_positives.py` — **跨池型假阳性检测器**：给 linter 加完新规则后跑它，逐池把「命中项 + 该池正文字段」并排打出来供人工核对。退出码 2 = 装配不出正文 = 该池字段结构不匹配 = 假阳性来源。⚠️ 不要只看汇总数
+- **🔴 2026-12-05 实测：`--extensions` 默认「关」⇒ 不传 = 扩写段完全不参与扫描 = 漏检一半正文。**
+  `check_pool_type_false_positives.py` / `scan_pool_defects.py` / `lint_content_consistency.py`
+  三支都接受 `--extensions`，但它是**可选参数，默认不加载扩写段落**
+  ⇒ 不传时，扩写段（`toutiao_story_extensions.py`）里的缺陷**一律逃逸**，
+  而扩写段恰恰是「孤儿人物 / 前提链打架 / 称谓漂移 / 金句复读」的高发区。
+  **2026-12-05 那晚抓到 3 处硬伤，其中 2 处都在扩写段里** —— 不带 `--extensions`
+  跑的扫描器全部放行。**判别口诀：报出的缺陷在主池搜不到兑现点，先 grep 扩写文件
+  确认它是不是「装配口径漏了文件」**（与 §「兑现点定位」同源，但方向相反：
+  漏传 `--extensions` 这次造成的是**漏报**而不是假阳性）。
+  **复制粘贴版命令（别手敲 flag）**：
+  ```bash
+  POOL=~/.hermes/cron/scripts/toutiao-article-daily.py
+  EXT=~/.hermes/cron/scripts/toutiao_story_extensions.py
+  L=~/.hermes/skills/productivity/content-platforms/scripts
+  python3 $L/lint_content_consistency.py          --pool $POOL --extensions $EXT
+  python3 $L/check_pool_type_false_positives.py   --pool $POOL --extensions $EXT
+  python3 $L/scan_pool_defects.py                 --pool $POOL --extensions $EXT
+  python3 $L/verify_cross_night_collisions.py     --pool $POOL      # ⚠️ 这支不接受 --extensions，给了 exit 2
+  ```
+- **🔴 2026-12-05 实测：即便 audit/lint/FP/scan/跨夜碰撞 全部 exit 0 + 备用通道已回查送达，
+  人工通读仍抓到 3 处读者可见硬伤** —— 再次证明「工具全绿 ≠ 内容对」。
+  当晚三处：① **同一物件的行为前提链**（主池「年底把本子摊给三个儿子看」vs 扩写「从来不给人看」+
+  「翻本子看了看」⇒ 同一本子两套行为）② **同篇称谓不唯一**（正文「大儿媳」×8 vs 扩写「老大媳妇」）
+  ③ **金句 9 字近复读**（「来的有回报/不来的没话说」vs「来的人有回报/不来的人没话说」
+  ⇒ **恰好 9 字，低于 `GOLDEN_ECHO_MINLEN=10` 而漏网**）。
+  ⇒ **通读时金句复读要用 difflib ≥7 字兜底扫，不能只靠 linter 的 10 字阈值。**
+  详见 `productivity/content-platforms/references/golden-echo-and-label-provenance-audit.md` §九
+  与 `references/scene-provenance-and-part-name-consistency.md` ㉛。
 - `scripts/send_email_with_outbox.py` — **可直接 import 的发送封装**（`send_email_with_outbox`）：给裸 `smtplib.SMTP_SSL().login().sendmail()` 补上「瞬时故障重试一次（3s backoff）+ 最终失败落盘 outbox 并把绝对路径写进错误串」两段逻辑。cron 脚本里 `from send_email_with_outbox import send_email_with_outbox as send_email` 即可，行为与本技能 §6 的模板一致（2026-08-25 第三次 QQ 授权码失效后写的）
 - `scripts/resend_outbox_html.py` — 授权码修复后补发 outbox 里的历史 HTML
 - `scripts/probe_smtp.py` — SMTP 凭据探针（465-SSL + 587-STARTTLS，判别 535 / silent-reject / connect 失败三种形态）
