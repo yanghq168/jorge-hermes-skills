@@ -1061,6 +1061,27 @@ Related case-detail references:
   ⇒ **通读时金句复读要用 difflib ≥7 字兜底扫，不能只靠 linter 的 10 字阈值。**
   详见 `productivity/content-platforms/references/golden-echo-and-label-provenance-audit.md` §九
   与 `references/scene-provenance-and-part-name-consistency.md` ㉛。
+- **🔴 2026-12-07 实测：金额守恒不只查「加法」，还要查「漏项」—— 缺陷二十二「未量化的周期性给付」是全新缺陷族。**
+  - 形态：正文写「从他上高中开始，**就每个月给他打钱**」（**未给单价**），后文写「3万 + 5万 + 12万，**加起来正好20万**」——
+    分项求和确实等于 20，但**高中三年的月供根本不在那 20 万里** ⇒ 读者一算就发现账对不上。
+  - **二阶冲突更隐蔽**：扩写段写「把那**20万的流水**全打了出来」⇒ 账本是**全部**流水 ⇒ 与「另外还每月给钱」直接打架。
+  - **根因**：现有规则族（`check_sum_vs_total` / `check_inherited_total` / `check_split_vs_sum` / `check_period_total`）
+    全部只查**已量化的分项求和**，**没有任何一条查「未量化的周期性给付 + 文中总额」** ⇒ 自动化必然全绿。
+  - **修法**：把周期项**量化并并入总额**（「每月500块×三年＝1万8」＋「3万＋3万2＋12万」⇒ 一共20万），
+    并保持**标题/扩写段/结局三处对同一个总额自洽**（20万 ⇒ 三处仍成立）。
+  - **判别口诀**：正文出现「每个月/每周给他打钱」这类**周期性给付却没给单价**，同时文中有**总额**（"一共X万"/"加起来X万"）
+    ⇒ 必查「周期项是否被计入总额」。**金额守恒 = 加法对 + 无漏项。**
+  - **配套扫描**：用「周期性给付(量化?) + 文中总额」联合正则扫全池，可一次性找出同类漏项（本例 20 条仅 1 处真命中）。
+  - **同源教训**：`check_sum_vs_total` 这类规则**只认已写出的数字**——凡是没有数字的支出，**任何求和规则都看不见**。
+    ⇒ 人工通读时凡遇「每个月/每年都……」句式，一律回头核总额。
+- **⚠️ 2026-12-07 实测：Case W 修剪配方里普通产物与链接类文件的**日期偏移不是同一个口径**（踩坑自检）。**
+  - `20261117_2030_亲戚恩怨.html` 的日期在**索引 0** ⇒ `${f%.html}:0:8`；
+    `PENDING_20261207.html` / `STANDBY_20261207.txt` 的日期在**索引 8** ⇒ `${f:8:8}`（两个前缀都是 7 字符）。
+  - **若对普通 HTML 误用 `${f:8:8}`**，切出来是 `_2030_亲` —— 字典序小于任何 `2026…` ⇒ **每份都会被误删**。
+  - 旧配方只给了「`${f:8:8}`」一个口径，是**普通 HTML 的日期在索引 0**，而 PENDING/STANDBY 在索引 8。
+  - **执行前必做切片自检**：`echo "${f:8:8}"` 必须打印**裸 8 位日期**（如 `20261207`）；若打印出 `_2030_亲` 之类，说明口径错了。
+    普通 HTML 用：`n="${f%.html}"; echo "${n:0:8}"`。
+  - 修剪后必查：`HTML/PENDING/STANDBY` 三个计数 + `find -xtype l` 断链清理 + 今日 `PENDING_$(date +%Y%m%d).html`/`STANDBY_$(date +%Y%m%d).txt` 完好。
 - `scripts/send_email_with_outbox.py` — **可直接 import 的发送封装**（`send_email_with_outbox`）：给裸 `smtplib.SMTP_SSL().login().sendmail()` 补上「瞬时故障重试一次（3s backoff）+ 最终失败落盘 outbox 并把绝对路径写进错误串」两段逻辑。cron 脚本里 `from send_email_with_outbox import send_email_with_outbox as send_email` 即可，行为与本技能 §6 的模板一致（2026-08-25 第三次 QQ 授权码失效后写的）
 - `scripts/resend_outbox_html.py` — 授权码修复后补发 outbox 里的历史 HTML
 - `scripts/probe_smtp.py` — SMTP 凭据探针（465-SSL + 587-STARTTLS，判别 535 / silent-reject / connect 失败三种形态）
