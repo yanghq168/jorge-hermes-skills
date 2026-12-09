@@ -1,9 +1,9 @@
 {
-  "last_report_path": "/home/ubuntu/.hermes/logs/curator/20261202-015704",
-  "last_run_at": "2026-12-02T01:57:04.627208+00:00",
-  "last_run_duration_seconds": 135.549428,
-  "last_run_summary": "auto: no changes; llm: All 11 scripts compile, all packages clean.\n\n## Curator pass summary\n\n**Candidate set: 3 agent-created skills.** I scanned for prefix clusters (`hermes-*`, `gateway-*`, `codex-*`, `pr-*`, `*-salvage`, etc.) — **none exist**. The three names…",
+  "last_report_path": "/home/ubuntu/.hermes/logs/curator/20261209-023339",
+  "last_run_at": "2026-12-09T02:33:39.681553+00:00",
+  "last_run_duration_seconds": 78.754436,
+  "last_run_summary": "auto: no changes; llm: The reference file loads correctly and the skill package is intact after the patch.\n\n## Summary\n\nI processed the complete candidate set — **3 agent-created skills** — inspecting each as a full directory package (SKILL.md + `references/` + `…",
   "last_run_summary_shown_at": null,
   "paused": false,
-  "run_count": 27
+  "run_count": 28
 }

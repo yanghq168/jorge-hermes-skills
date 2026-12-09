@@ -1060,7 +1060,7 @@ Related case-detail references:
   ⇒ **恰好 9 字，低于 `GOLDEN_ECHO_MINLEN=10` 而漏网**）。
   ⇒ **通读时金句复读要用 difflib ≥7 字兜底扫，不能只靠 linter 的 10 字阈值。**
   详见 `productivity/content-platforms/references/golden-echo-and-label-provenance-audit.md` §九
-  与 `references/scene-provenance-and-part-name-consistency.md` ㉛。
+  与 `productivity/content-platforms/references/scene-provenance-and-part-name-consistency.md` ㉛。
 - **🔴 2026-12-07 实测：金额守恒不只查「加法」，还要查「漏项」—— 缺陷二十二「未量化的周期性给付」是全新缺陷族。**
   - 形态：正文写「从他上高中开始，**就每个月给他打钱**」（**未给单价**），后文写「3万 + 5万 + 12万，**加起来正好20万**」——
     分项求和确实等于 20，但**高中三年的月供根本不在那 20 万里** ⇒ 读者一算就发现账对不上。
