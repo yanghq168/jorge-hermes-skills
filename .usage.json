@@ -30,26 +30,26 @@
     "created_at": "2026-05-26T16:41:37.758733+00:00",
     "created_by": "agent",
     "last_patched_at": "2026-12-10T13:12:35.103534+00:00",
-    "last_used_at": "2026-12-10T13:11:40.552116+00:00",
-    "last_viewed_at": "2026-12-10T13:11:40.540763+00:00",
+    "last_used_at": "2026-12-11T12:32:35.825906+00:00",
+    "last_viewed_at": "2026-12-11T12:32:35.821881+00:00",
     "patch_count": 259,
     "pinned": false,
     "state": "active",
-    "use_count": 446,
-    "view_count": 259
+    "use_count": 449,
+    "view_count": 261
   },
   "cron-job-debugging": {
     "archived_at": null,
     "created_at": "2026-07-03T23:15:48.543504+00:00",
     "created_by": "agent",
     "last_patched_at": "2026-12-10T13:12:42.223703+00:00",
-    "last_used_at": "2026-12-10T13:11:38.157081+00:00",
-    "last_viewed_at": "2026-12-10T13:11:38.148190+00:00",
+    "last_used_at": "2026-12-11T12:35:23.039357+00:00",
+    "last_viewed_at": "2026-12-11T12:35:23.035199+00:00",
     "patch_count": 211,
     "pinned": false,
     "state": "active",
-    "use_count": 273,
-    "view_count": 273
+    "use_count": 274,
+    "view_count": 274
   },
   "daily-report": {
     "archived_at": null,
@@ -172,14 +172,14 @@
     "archived_at": null,
     "created_at": "2026-12-10T13:12:02.350763+00:00",
     "created_by": null,
-    "last_patched_at": "2026-12-10T13:12:19.434817+00:00",
-    "last_used_at": "2026-12-10T13:12:49.564662+00:00",
-    "last_viewed_at": "2026-12-10T13:12:49.558318+00:00",
-    "patch_count": 5,
+    "last_patched_at": "2026-12-11T12:59:19.808350+00:00",
+    "last_used_at": "2026-12-11T12:30:56.399405+00:00",
+    "last_viewed_at": "2026-12-11T12:30:56.395537+00:00",
+    "patch_count": 7,
     "pinned": false,
     "state": "active",
-    "use_count": 2,
-    "view_count": 2
+    "use_count": 3,
+    "view_count": 3
   },
   "tencent-docs": {
     "archived_at": null,
