@@ -544,6 +544,20 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
   `grep -c "^## " ~/.hermes/cron/outbox/<platform>/README.md` — the count must
   increase by 1 per session. See the Escalation policy below and Case W in
   `references/case-log-chronic-outage.md`.
+- **🔴 2026-12-14 实测：README 追加必须包含 `### ` 子段落，不能只 append 主体段。**
+  当晚会话在「写好 `## 2026-12-14（持续中 — 第112天）` 主体段 + 回填 12-12/12-13 两段」
+  之后撞上工具调用额度上限 ⇒ **当天的「### 内容修复」子段落没来得及 append**，
+  下一会话读到 README 只看到「产物已生成 + 修复待生效」而看不到修了什么。
+  ⇒ **两条纪律**：
+  ① **README 追加要分两次**：内容审计**之前** append 主体段（保证当日不空档），
+     内容修复**完成之后**立刻 append `### ` 子段落 —— 但**两次之间不要让额度耗尽**。
+  ② **若额度紧张，宁可缩短内容审计也不要跳过子段落 append** ——
+     「持久化日志」是唯一不可再生的产物，而子段落里记的是**下一会话唯一能依赖的状态**
+     （修了什么、验证到哪、什么时候生效）。
+  ⚠️ **回填历史段时同理**：12-14 那晚回填了 12-12 / 12-13 两段主体，
+  但两段的 `### 内容修复` 子段落仍缺失 ⇒ 回填历史段时**必须从
+  `~/.hermes/cron/output/<job_id>/*.md` 里把当晚会话报告中的「内容修复」段落一起抠出来补上**，
+  否则那段历史只剩骨架。
 - **🔴 Do the README append EARLY, not last (2026-11-05, a session got cut off).**
   - A cron session hit its tool-call limit *after* the content fixes and verification
   but *before* the README append and the outbox prune — the two terminal actions.
