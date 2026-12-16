@@ -328,6 +328,11 @@ scripts are installed, hand off to the class-level skills:
   templates, per-platform sender labels, and viral-title formulas live there.
 - **`github-repo-management`** — for pushing the migrated skills to GitHub
   (SSH deploy keys, rsync timeouts, force-sync recipes).
+- **`remote-server-deployment`** — for deploying anything to the remote cloud VM
+  (bare services, Spring Boot apps, static sites; SSH access, three-layer
+  firewall model, Hermes secret-mask pitfall, per-project deploy keys, transfer
+  strategies, post-deploy verification). It is the umbrella for all remote-deploy
+  variants — pick its §A/§B/§C section by workload.
 
 This skill covers the **one-time conversion** (format, paths, CLI commands,
 credential plumbing). Runtime behaviour belongs to the skills above.

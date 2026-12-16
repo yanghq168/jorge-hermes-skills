@@ -4,7 +4,7 @@
 > （清单条数 18 → 20，已用运行时行为断言验证）。
 > 本文件保留，作为**「清单漂移（新增方向）」**的案例 ——
 > 即「文件头声称新增了 N 条，但清单实际没 +N」这个缺陷族的现场。
-> 详见 `references/surname-form-residue-and-checklist-drift.md` §缺陷族三十六。
+> 详见 `references/cross-session-verification-and-cross-field-blindspots.md` §缺陷族三十六。
 
 > 这些是**已经在 references/ 里写好规则、但还没落进生产源码 `CHECKLIST_ITEMS` 的条目**。
 > `CHECKLIST_ITEMS` 会**被渲染进每篇文章发给读者**（清单会漂移，见 SKILL.md §P），

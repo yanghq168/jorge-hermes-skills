@@ -29,27 +29,27 @@
     "archived_at": null,
     "created_at": "2026-05-26T16:41:37.758733+00:00",
     "created_by": "agent",
-    "last_patched_at": "2026-12-15T12:48:44.881588+00:00",
-    "last_used_at": "2026-12-15T12:48:47.173807+00:00",
-    "last_viewed_at": "2026-12-15T12:48:47.169253+00:00",
-    "patch_count": 279,
+    "last_patched_at": "2026-12-16T13:05:10.377332+00:00",
+    "last_used_at": "2026-12-16T12:30:13.449454+00:00",
+    "last_viewed_at": "2026-12-16T12:30:13.443118+00:00",
+    "patch_count": 283,
     "pinned": false,
     "state": "active",
-    "use_count": 466,
-    "view_count": 274
+    "use_count": 471,
+    "view_count": 278
   },
   "cron-job-debugging": {
     "archived_at": null,
     "created_at": "2026-07-03T23:15:48.543504+00:00",
     "created_by": "agent",
-    "last_patched_at": "2026-12-15T12:48:18.169750+00:00",
-    "last_used_at": "2026-12-15T12:48:11.900589+00:00",
-    "last_viewed_at": "2026-12-15T12:48:11.894159+00:00",
-    "patch_count": 213,
+    "last_patched_at": "2026-12-16T03:37:28.049122+00:00",
+    "last_used_at": "2026-12-16T12:32:42.724975+00:00",
+    "last_viewed_at": "2026-12-16T12:32:42.719341+00:00",
+    "patch_count": 214,
     "pinned": false,
     "state": "active",
-    "use_count": 278,
-    "view_count": 278
+    "use_count": 282,
+    "view_count": 282
   },
   "daily-report": {
     "archived_at": null,
@@ -95,13 +95,13 @@
     "created_at": "2026-05-26T14:36:46.847402+00:00",
     "created_by": "agent",
     "last_patched_at": "2026-09-05T12:32:34.948583+00:00",
-    "last_used_at": "2026-12-09T02:33:47.309289+00:00",
-    "last_viewed_at": "2026-12-09T02:33:47.302676+00:00",
+    "last_used_at": "2026-12-16T03:32:13.392844+00:00",
+    "last_viewed_at": "2026-12-16T03:32:13.368422+00:00",
     "patch_count": 35,
     "pinned": false,
     "state": "active",
-    "use_count": 64,
-    "view_count": 64
+    "use_count": 65,
+    "view_count": 65
   },
   "productivity/content-platforms": {
     "archived_at": null,
@@ -167,19 +167,6 @@
     "state": "active",
     "use_count": 16,
     "view_count": 16
-  },
-  "surname-form-residue-and-checklist-drift": {
-    "archived_at": null,
-    "created_at": "2026-12-10T13:12:02.350763+00:00",
-    "created_by": null,
-    "last_patched_at": "2026-12-13T12:50:10.694175+00:00",
-    "last_used_at": "2026-12-13T12:50:06.837650+00:00",
-    "last_viewed_at": "2026-12-13T12:50:06.832758+00:00",
-    "patch_count": 18,
-    "pinned": false,
-    "state": "active",
-    "use_count": 7,
-    "view_count": 7
   },
   "tencent-docs": {
     "archived_at": null,

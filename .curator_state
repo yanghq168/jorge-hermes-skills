@@ -1,9 +1,9 @@
 {
-  "last_report_path": "/home/ubuntu/.hermes/logs/curator/20261209-023339",
-  "last_run_at": "2026-12-09T02:33:39.681553+00:00",
-  "last_run_duration_seconds": 78.754436,
-  "last_run_summary": "auto: no changes; llm: The reference file loads correctly and the skill package is intact after the patch.\n\n## Summary\n\nI processed the complete candidate set — **3 agent-created skills** — inspecting each as a full directory package (SKILL.md + `references/` + `…",
+  "last_report_path": "/home/ubuntu/.hermes/logs/curator/20261216-033203",
+  "last_run_at": "2026-12-16T03:32:03.777111+00:00",
+  "last_run_duration_seconds": 361.725717,
+  "last_run_summary": "auto: no changes; llm: The consolidation is complete and verified. Here's my report.\n\n## Curator Pass — Umbrella Consolidation\n\n### Scope finding\n\nThe candidate list named 3 agent-created skills, but `skills_list` + the `.bundled_manifest` revealed the **true age…",
   "last_run_summary_shown_at": null,
   "paused": false,
-  "run_count": 28
+  "run_count": 29
 }
