@@ -417,25 +417,39 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
   "passed" against a temp object proves nothing — it must run against the
   production source (here `pool 老陶 == 10` would have failed immediately,
   exposing the no-op).
-- **🔴 2026-12-02: "已修复" is a state to RE-VERIFY, not a conclusion to inherit.**
-  The 2026-11-22 session fixed a title's **fact noun** (「婚前」→「要再婚」) but
+- **🔴 2026-12-02: "已修复" is a state to RE-VERIFY, not a conclusion to inherit.** The
+  2026-11-22 session fixed a title's **fact noun** (「婚前」→「要再婚」) but
   left its **fact subject** wrong (「老伴」— the spouse had been dead 5 years;
   the protagonist himself was remarrying). It then wrote the result into the
   skill's reference doc as a **✅ exemplar**. The next session trusted that
   label, skipped re-checking it, and the defect survived **11 nights** until
   a hand read-through caught it. Two rules:
   1. **A ✅ example in a reference document is not evidence of correctness** —
-     it is evidence that *someone wrote it down*. When writing a ✅ example,
+     it's evidence that *someone wrote it down*. When writing a ✅ example,
      note **which dimension was verified**, so a later session knows what is
      still unverified.
   2. **A string fixed in a previous session must re-pass the FULL check list**,
      not just the check that originally caught it. The fix closed one hole and
      may have left the neighbouring one open.
   ⇒ **Corollary for the outbox README**: the "本会话改动" block is a claim too.
-  Verify it with a `diff` against the previous night's backup before treating
-  a defect as closed. See `references/case-log-chronic-outage.md` Case
+  Verify it with a `diff` against the previous night's backup before treating a
+  defect as closed. See `references/case-log-chronic-outage.md` Case
   Q-2026-12-02 and `references/outage-readme-template.md` (which already
   requires marking un-landed edits as 「⏳ 待落盘」).
+- **🔴 2026-12-18: the "claim vs landed" check has a FINER granularity than files — it is per FIELD, per DIRECTION.** The file-level `diff <上一晚备份> <当前文件>` discipline (§2026-12-01) caught a case where a whole file was never edited. But on 2026-12-18 a *content* session produced the finer-grained version: the README for 2026-12-13 claimed it had added a back-reference anchor to **two** directions (「房产纠纷…远居赡养…」) — it had actually only fixed **one**. The other direction's defect then survived **5 more nights**, and readers saw it on the night it was finally caught.
+  - **Why the file-level diff missed it**: the file *was* edited (one direction was fixed) ⇒ `diff` shows a non-empty diff ⇒ "the change landed" ⇒ false green.
+  - **The rule**: whenever a claim names **N subjects** (N directions / N fields / N checklist items / N tag words), verify **each subject separately** — a non-empty diff on the file only proves *at least one* landed.
+  - **Cheap recipe** (10 subjects ≈ 5 seconds):
+    ```bash
+    python3 - <<'PY'
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('ext', EXT_PATH)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    for d in ('房产纠纷', '远居赡养'):        # ← every subject named in the claim
+        print(d, '=>', m.STORY_EXTENSIONS[d][0].split('\n')[0][:60])
+    PY
+    ```
+  - **Report shape**: when you find a claim that only partly landed, say so explicitly — 「12-13 声称两个方向都加了回指锚点，实际只改了《房产纠纷》。《远居赡养》漏改，该缺陷又活了 5 晚。」 Naming the half-landed direction is what stops the next session from trusting the same claim a second time.
 - **⚠️ "The fix is documented" ≠ "the fix is executed."** Writing correct
   replacement code into a reference doc is not applying it. Writing and running
   are two separate steps; a doc-driven workflow needs an explicit "did the
