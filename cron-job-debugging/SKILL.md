@@ -667,13 +667,52 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
   - **已固化为 `~/.hermes/cron/scripts/_verify_feishu_msg.py`**（venv python 执行，`python3 _verify_feishu_msg.py <message_id>`）—— 以后每晚可直接回查，不用每次重写这段踩坑代码。
   - **注意 `create_time` 是毫秒时间戳**（如 `1793709006972`），不是秒。
 - **⚠️ 飞书备用通道的 `message_id` 只出现在脚本自己的日志/错误串里**：`send_email()` 的失败返回串是 `[QQ SMTP 限频 / 飞书附件投递成功 (message_id=om_...)] Connection unexpectedly closed`。要回查就把这串 ID 抠出来 —— 别重跑脚本去"重新拿一个 ID"，那会生成第二份产物（Case R）。
+- **🔴 2026-12-20 实测：修「一个来源」不等于修好 —— 枚举值的**所有**写入路径（Case Y 的修复被第二条路径推翻）**
+  - 场景：飞书 cron **报告正文**投递连续失败 **307 次 / ~7 个月**（2026-05-27 → 12-20），
+    错误恒为 `[99992402] field validation failed`；而**同一条消息里的 HTML 附件却每次都送达**
+    ⇒ 用户收得到内容、永远收不到「解释发生了什么」的日报。
+  - **根因链（两条来源，Case Y 只清了第一条）**：
+    `feishu.py:3040` 把 `root_id`（消息 id）当 thread_id → `sessions.json` 的
+    `origin.thread_id`（**来源 A**）→ `channel_directory.py::_build_from_sessions` 拼成
+    `oc_...:om_...` 复合 id → `channel_directory.json`（**来源 B**）→
+    `scheduler.py::_resolve_single_delivery_target` 里 `resolve_channel_name()` 对显式
+    `oc_...` 做**前缀匹配**命中复合 id ⇒ **把坏 thread_id 又灌回投递目标**
+    ⇒ 适配器走 `receive_id_type=thread_id` ⇒ 飞书拒收。
+    ⚠️ **目录是 5 分钟 TTL 的派生缓存**（`gateway/run.py` 的 `CHANNEL_DIR_EVERY = 5`）
+    ⇒ 只改 `jobs.json` 会被下一次重建覆盖 ⇒ **必须同时修生产者（`sessions.json` / 上游 adapter）**。
+  - **通用纪律**：**凡是「一个值被多处写入」的 bug，修其中一处 ≠ 修好。**
+    收尾前必须**枚举出所有能把这个值写进投递目标的路径**，要么全清、要么直接修生产者。
+  - **判据要断言「解析结果」而不是「配置」** —— `jobs.json` 是投递解析的**输入**不是输出：
+    ```python
+    from cron.scheduler import _resolve_delivery_targets
+    # 断言每个 job 的 thread_id is None，而不是断言 jobs.json 里写着什么
+    ```
+    ⇒ 「显式指定了不带 thread 的 target」**仍可能被下游前缀匹配重新加上 thread**。
+  - **诊断配方（错误码点名了字段却不说哪个值时）**：**一次只变一个变量的探针矩阵**打真实 API
+    （纯文本 / 中文 / post+md / 表格 / 代码块 / **真实日报全文** 全部 `success=True`，
+    而「同一内容 + `metadata={"thread_id": ...}`」→ `99992402`）⇒ **先怀疑路由元数据
+    （chat_id / thread_id / reply_to），别先怀疑 payload**。
+  - ⚠️ **「同 chat、同 job、同一晚，两条路径两种结局」** = 附件（`msg_type=file`，无 thread）成功、
+    正文（`msg_type=post`，有 thread）失败 ⇒ **两条路径必须各自验证**，一条通不代表另一条通。
+  - 完整实录：`references/feishu-channel-directory-thread-injection.md`
+    （含 Case Y 原参考文件顶部的「修复不完整」警告）。
+- **🔴 2026-12-20 实测：查「我没收到消息」时，先数失败窗口，再看 job 状态字段**
+  - `jobs.json` 的 `last_status`（`ok`/`error`）**与投递结果无关**（Case M/Y），
+    `last_delivery_error` 才是投递侧的真相 —— 但它只保留**最近一次**。
+  - **真正的失败时长要数日志**：
+    ```bash
+    grep -h "delivery error" ~/.hermes/logs/errors.log | sed 's/.*Job .\([a-f0-9]*\).*/\1/' | sort | uniq -c
+    ```
+    当晚实测两个 job 共 307 次失败、跨 ~7 个月 ⇒ **「连续 N 天」的说法被严重低估**。
+  - ⇒ **报告里要写「累计失败次数 + 起始日期」**，而不是「连续失败 N 晚」—— 后者会让人以为问题很新。
+
 - **⚠️ A dead mail channel is not a dead content channel (2026-10-25, failure #62).**
   - When the email/SMTP channel has been down for weeks but the cron also has a healthy
-  chat-platform `deliver` route, **push the content as a native file attachment on that
-  route** instead of only writing a report that says "email failed". Working recipe:
-  `tools.send_message_tool._send_to_platform(Platform.FEISHU, pconfig, chat_id, caption,
-  thread_id=None, media_files=[(abs_html_path, False)])` → returns
-  `{'su……
+    chat-platform `deliver` route, **push the content as a native file attachment on that
+    route** instead of only writing a report that says "email failed". Working recipe:
+    `tools.send_message_tool._send_to_platform(Platform.FEISHU, pconfig, chat_id, caption,
+    thread_id=None, media_files=[(abs_html_path, False)])` → returns
+    `{'success': True, 'message_id': 'om_...'}`.
   - 📄 完整案例叙事已下沉 → `references/pitfalls-compression-archive.md`（§A-dead-mail-channel-is-not-a）
 - **⚠️ A dedup helper whose read key ≠ write key fails SILENTLY and forever (2026-10-27).**
   - A content-generator can look like it has working cross-day topic rotation while
@@ -1080,6 +1119,8 @@ table of all 20 durable lessons from those sessions. Read it when you need the
 Related case-detail references:
 - `references/no-agent-false-error-reporting.md` — `no_agent` scripts that succeed (exit 0) but are reported as `last_status: error`; the mirror image of the `last_status=ok` masking case
 - `references/duplicate-scheduled-task-detection.md` — duplicate deliveries: `jobs.json` vs `crontab.txt` overlap, same-purpose scripts under different names, stale brand/identity strings
+- `references/feishu-stale-thread-id-delivery-failure.md` — Case Y: Feishu `99992402` from a stale `omt_` thread_id. ⚠️ **Its original fix was incomplete** — read the warning banner at the top and `references/feishu-channel-directory-thread-injection.md` next
+- `references/feishu-channel-directory-thread-injection.md` — Case Z (2026-12-20): the SECOND injection path (`channel_directory.json`) that defeated Case Y's fix for ~7 months (307 failed deliveries). Contains the one-variable-at-a-time probe matrix, the full 2-source chain, and the "assert the RESOLUTION, not the config" verification
 - `references/toutiao-cron-outage-2026-08.md` — the original outage (Cases A–F)
 - `references/toutiao-cron-outage-2026-09.md` — continuation log (Cases S+, failure #34+)
 - `references/toutiao-cron-outage-2026-10-week4.md` — Cases X/Y/Z (failure #59+)

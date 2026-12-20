@@ -1,5 +1,16 @@
 # Case Y — Feishu delivery channel failure: stale `omt_` thread_id (2026-10-24, failure #61)
 
+> 🔴 **READ THIS FIRST — Case Y's fix was INCOMPLETE and did not hold.**
+> The fix below (change `deliver` to an explicit threadless target + null
+> `origin.thread_id`) removed the bad id from **one** of the **two** sources that can
+> inject it. The second source — `~/.hermes/channel_directory.json`, rebuilt every
+> 5 minutes from `sessions.json` — kept re-injecting it, so this failure actually
+> persisted **every night from 2026-05-27 to 2026-12-20** (307 logged occurrences).
+> See `references/feishu-channel-directory-thread-injection.md` for the full chain,
+> the one-variable-at-a-time probe matrix that cracked it, and the complete fix.
+> **Generalized lesson: a fix applied to ONE source of a value is not a fix —
+> enumerate every path that can write that value into the delivery target.**
+
 **A second, independent delivery failure line** on this deployment, discovered while
 handling the QQ SMTP outage. The QQ email channel was already dead (61 nights); this
 session found that the **Feishu channel that carries the cron report itself** was
@@ -118,6 +129,26 @@ Note `_send_to_platform` returns a **dict** (not a `SendResult`), so check
   Feishu thread routing broken for 3+ days. Fixing one does not fix the other.
 - **`omt_` is not a valid `receive_id` for `thread_id` type.** If you must target a
   thread, use the **`om_`** id of a message in that thread.
+  ⚠️ **2026-12-20 correction:** the framing above is incomplete. A probe against the
+  real API showed that **even a legitimate-looking `omt_` topic id fails with the
+  same `99992402`** when used as `receive_id_type=thread_id` for a create against this
+  DM. The real discriminator is not the id *shape* — it is **whether a `thread_id` is
+  present in the delivery metadata at all**. **For cron delivery to a DM, the correct
+  state is `thread_id=None`**, full stop. Do not try to "repair" the id.
+- **🔴 2026-12-20: fixing the job config alone does NOT fix the channel.** The bad
+  `thread_id` had a second source (`channel_directory.json`, derived from
+  `sessions.json` and rebuilt every 5 min) that re-injected it **downstream** of the
+  `deliver` setting you just corrected. **Assert on the RESOLUTION, not on the config:**
+  ```python
+  from cron.scheduler import _resolve_delivery_targets
+  # EXPECT thread_id=None for EVERY job delivering to this chat
+  ```
+  See `references/feishu-channel-directory-thread-injection.md`.
+- **🔴 2026-12-20: a working attachment path does NOT imply a working text path.**
+  Same chat, same job, same night: the HTML **attachment** (`msg_type=file`, no thread
+  id) delivered fine, while the **report body** (`msg_type=post`, thread id present)
+  failed 100%. **Two paths, two opposite outcomes — verify each separately.**
+  The user received the content and never received the report explaining it.
 - **Verify with the real code path, not a hand-rolled curl.** A curl to
   `receive_id_type=chat_id` proves the *API* works; only
   `_send_to_platform(..., thread_id=None)` proves the *scheduler* will route correctly.
