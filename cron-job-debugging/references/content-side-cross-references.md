@@ -104,6 +104,7 @@
   - **执行前必做切片自检**：`echo "${f:8:8}"` 必须打印**裸 8 位日期**（如 `20261207`）；若打印出 `_2030_亲` 之类，说明口径错了。
     普通 HTML 用：`n="${f%.html}"; echo "${n:0:8}"`。
   - 修剪后必查：`HTML/PENDING/STANDBY` 三个计数 + `find -xtype l` 断链清理 + 今日 `PENDING_$(date +%Y%m%d).html`/`STANDBY_$(date +%Y%m%d).txt` 完好。
+- `productivity/content-platforms/references/hook-attribution-and-scene-binding-chains.md` — **缺陷族六十七~七十「署名链 / 空间绑定链 / 修法自身引入的三类回归」**（2026-12-21 实测，五连 exit 0 + 跨夜碰撞 0/60 + 飞书附件已 API 回查送达，仍靠人工通读 + 字段级扫描抓到 **6 处读者可见硬伤** + **3 处自查发现的修法回归**）：① **署名链**（hook 写「读者@钱阿姨投稿」但正文从没出现过「钱阿姨」⇒ 读者读完找不到这个人；**三重覆盖为零**：`HOOK_PROMISE` 只认引号词+阿拉伯数字 / `ORPHAN_CHARACTER` 只查扩写段 / 人名正则要求「姓+称谓」）② **空间绑定链**（story_b 首句「同小区的顾大爷」⇒ 读者把 story_a 的邻居当成同一人 ⇒ **双故事论证法前提塌掉**；**根因 = 现有撞名规则查「人物」不查「两个故事是否被写进同一空间」**）③ **🔴 修法自身引入的三类回归**（**字符损坏**（新句混入 U+FFFD ⇒ 所有检查器都不报 ⇒ 落盘前断言 `'\ufffd' not in txt`）、**跨条目撞名**（新配角撞另一方向主角 ⇒ 新引入的名字是检测器盲区 ⇒ 起名用「职业+身份」）、**新句复读**）⇒ **通用教训：修完之后必须再核一遍「你刚引入的东西」**
 - `scripts/send_email_with_outbox.py` — **可直接 import 的发送封装**（`send_email_with_outbox`）：给裸 `smtplib.SMTP_SSL().login().sendmail()` 补上「瞬时故障重试一次（3s backoff）+ 最终失败落盘 outbox 并把绝对路径写进错误串」两段逻辑。cron 脚本里 `from send_email_with_outbox import send_email_with_outbox as send_email` 即可，行为与本技能 §6 的模板一致（2026-08-25 第三次 QQ 授权码失效后写的）
 - `scripts/resend_outbox_html.py` — 授权码修复后补发 outbox 里的历史 HTML
 - `scripts/probe_smtp.py` — SMTP 凭据探针（465-SSL + 587-STARTTLS，判别 535 / silent-reject / connect 失败三种形态）
