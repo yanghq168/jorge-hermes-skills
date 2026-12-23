@@ -706,6 +706,15 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
     当晚实测两个 job 共 307 次失败、跨 ~7 个月 ⇒ **「连续 N 天」的说法被严重低估**。
   - ⇒ **报告里要写「累计失败次数 + 起始日期」**，而不是「连续失败 N 晚」—— 后者会让人以为问题很新。
 
+- **🔴 2026-12-23 实测：失败报告里的「N 晚」和「N 次」是两个不同的数 —— 不要混用。**
+  当晚报告同时写了「**连续第 121 晚**」与「**连续第 125 次同类失败**」——
+  前者按夜数计、后者按**发生次数**计（含同一晚多个脚本各失败一次）。
+  本部署有 **10 个内容脚本共用同一枚 QQ 授权码** ⇒ **一晚会产生 10 次失败**
+  ⇒ 「晚数」≈「次数 ÷ 每晚受影响脚本数」≈「次数 ÷ 10」。
+  ⇒ **报告必须写清口径**：「连续 N 晚（累计 M 次失败；每晚 K 个脚本各失败一次）」
+  —— 否则用户看到两个对不上的数字，反而会怀疑报告本身不可信。
+  ⚠️ 与「累计失败次数 + 起始日期」那条（2026-12-20）同源：
+  **凡报告里出现两个「N」，必须各自标明计数单位。**
 - **⚠️ A dead mail channel is not a dead content channel (2026-10-25, failure #62).**
   - When the email/SMTP channel has been down for weeks but the cron also has a healthy
     chat-platform `deliver` route, **push the content as a native file attachment on that
