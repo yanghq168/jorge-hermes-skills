@@ -1076,6 +1076,29 @@ entry means: skip the diagnostic loop entirely and dispatch.
 | ≥25 | Skip | No | Terse + cross-script blast-radius count + one-line fix |
 | ≥30 | Skip | No | Terse + scheduler-masking diagnosis + runbook entry |
 | ≥50 | Skip | No | Terse + outbox pruning + **mandatory** README extension |
+| ≥100 | Skip | No | Runbook entry + **explicit dual-store credential fix** + the one-command backlog resend |
+
+**🔴 The ≥100 tier: the report must name BOTH credential stores and the backlog-resend command.**
+By day 100+ the user has seen "regenerate the auth code and update `config.yaml`" dozens of times
+and has *still* not fixed it — almost certainly because the instruction was incomplete.
+A single-store instruction is a **trap**: this deployment keeps the credential in
+`~/.hermes/cron/config/config.yaml` (`mail.smtp_pass`) **and** `~/.hermes/.env`
+(`QQ_EMAIL_AUTH_CODE`), and the two were set from the same QQ authorization code ⇒
+**they die in lockstep** ⇒ **updating only one leaves the other dead and the test still fails.**
+⇒ **At N≥100 the fix instruction MUST list both paths**, and it MUST say explicitly
+that one rotation restores **every** script sharing that credential (measured: **10 content
+scripts** on this deployment ⇒ one nightly failure = **10 failure events**).
+⇒ **Also give the backlog command**, so that when the user finally rotates, the accumulated
+outbox is drained in one step rather than the user asking "did I miss any nights?":
+
+```bash
+python3 ~/.hermes/skills/cron-job-debugging/scripts/probe_smtp.py          # 1. verify the new code
+python3 ~/.hermes/skills/cron-job-debugging/scripts/resend_outbox_html.py toutiao --all   # 2. drain the backlog
+```
+
+⚠️ **Also state the counting convention explicitly** (see the 2026-12-23 pitfall):
+「连续 N 晚（累计 M 次失败；每晚 K 个脚本各失败一次）」—— because at 10 scripts/night the
+raw failure count is ~10× the night count and two unlabelled "N"s make the report look unreliable.
 
 The 4-line terse dispatch (Case H shape):
 
