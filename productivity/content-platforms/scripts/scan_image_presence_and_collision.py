@@ -114,13 +114,46 @@ def check_presence(entries):
     return hits
 
 
-def check_collision(entries, min_gap=0.08):
-    """同篇 N 张配图两两算相似度；最高分与次高分差值过小 ⇒ 离群判据失效 ⇒ 报出排序。"""
-    ps = [(e["where"], e["prompt"]) for e in entries if e["prompt"]]
+def _strip_boilerplate(prompt, boilerplate):
+    """剥掉全池样板词（风格/光线/参数尾巴）后再比相似度。
+
+    ⚠️ 为什么必须剥：这些词出现在 88–100% 的 prompt 里，留着会把**任意两张**
+    图的相似度抬高 0.1～0.2 ⇒ 离群判据失效（假阳性）。
+    """
+    s = prompt
+    for tok in boilerplate:
+        s = re.sub(re.escape(tok), " ", s, flags=re.I)
+    s = re.sub(r"\s+", " ", s)
+    return s.strip(" ,")
+
+
+def _pool_boilerplate(prompts, min_ratio=0.70):
+    """找出在全池 prompt 中出现率 ≥ min_ratio 的 token = 样板词集合。"""
+    from collections import Counter
+    c = Counter()
+    for p in prompts:
+        for tok in set(re.split(r"[,\s]+", (p or "").lower())):
+            if tok:
+                c[tok] += 1
+    n = len(prompts) or 1
+    return tuple(tok for tok, cnt in c.items() if cnt / n >= min_ratio)
+
+
+def check_collision(entries, min_gap=0.08, boilerplate=None):
+    """同篇 N 张配图两两算相似度；最高分与次高分差值过小 ⇒ 离群判据失效 ⇒ 报出排序。
+
+    ⚠️ 2026-12-25 修正：**必须先剥掉全池样板词**再算相似度。
+    本池 60 条 prompt 里 `documentary photography` / `no text` / `--ar 16:9 --v 6`
+    出现在 88–100% 的 prompt 中 ⇒ 这段公共尾巴会把**任意两张**图的相似度
+    抬高 0.1～0.2 ⇒ 原始分数被样板词主导 ⇒ 离群判据失效（假阳性）。
+    ⇒ 修法 = 先剥离「全池出现率 ≥ 阈值」的样板词，再算 ratio。
+    """
+    boilerplate = boilerplate or ()
+    ps = [(e["where"], _strip_boilerplate(e["prompt"], boilerplate)) for e in entries if e["prompt"]]
     pairs = []
     for a in range(len(ps)):
         for b in range(a + 1, len(ps)):
-            r = SequenceMatcher(None, ps[a][1], ps[b][1]).get_ratio()
+            r = SequenceMatcher(None, ps[a][1], ps[b][1]).ratio()
             pairs.append({"a": ps[a][0], "b": ps[b][0], "ratio": round(r, 3)})
     if len(pairs) < 2:
         return [], pairs
@@ -164,13 +197,20 @@ def main():
         raise SystemExit(2)
 
     presence_hits, collision_hits, all_pairs = [], [], []
+    # 先算出全池样板词（跨全部方向），再逐方向算相似度
+    all_prompts = []
+    for t in topics:
+        for e in images_of(t):
+            if e["prompt"]:
+                all_prompts.append(e["prompt"])
+    boilerplate = _pool_boilerplate(all_prompts)
     for t in topics:
         entries = images_of(t)
         direction = t.get("direction") or t.get("title") or "?"
         for h in check_presence(entries):
             h["direction"] = direction
             presence_hits.append(h)
-        cols, pairs = check_collision(entries)
+        cols, pairs = check_collision(entries, boilerplate=boilerplate)
         all_pairs.extend([dict(p, direction=direction) for p in pairs])
         for c in cols:
             c["direction"] = direction
