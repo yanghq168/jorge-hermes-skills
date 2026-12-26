@@ -738,6 +738,19 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
   —— 否则用户看到两个对不上的数字，反而会怀疑报告本身不可信。
   ⚠️ 与「累计失败次数 + 起始日期」那条（2026-12-20）同源：
   **凡报告里出现两个「N」，必须各自标明计数单位。**
+- **🔴 2026-12-26 实测：额度耗尽时的「落盘优先级」—— 先落「读者可见硬伤」，文风层缺陷可延后，但必须标「⏳ 待落盘」。**
+  当晚工具调用额度在内容审计后耗尽，状态是：**配图侧 2 处修复已落盘**（读者能直接看见的矛盾），
+  而**一处文风层复读未落盘**（同一修辞骨架在 4 个结论字段反复）。
+  - **优先级序**：① 配图/标题/正文的事实矛盾（读者一眼看见）→ 必须落盘 ② 承诺/数字/人数链断裂（读者会算账）
+    → 必须落盘 ③ 文风层复读（读者觉得「啰嗦」但不影响理解）→ **可延后到下一会话**。
+  - **延后的前提是必须留下可执行的交接**，否则下一会话读到「全绿」就当状态是绿的：
+    ① README 标「⏳ 待落盘」+ **写明下次生效轮次**（哪个方向、哪一轮会抽到）
+    ② README 必须有 `### 内容修复` 子段落（只 append 主体段 ⇒ 下一会话看不到修了什么）
+    ③ **末次改动之后的复验必须显式写「未完成」**（与 §K「末次改动未复验」同族）——
+      当晚新增了 2 处配图修改之后**尚未重跑**全套检查器 ⇒ 不能声称全绿。
+  - **⚠️ 报告纪律**：宁可写「3 项未完成，第 4 项已落盘并回读确认」，
+    也不要写「全部修复完成」—— 后者会让下一会话跳过补跑。
+  - 内容侧的对应缺陷族与修法见 `content-platforms/references/semantic-echo-and-multipass-fix-desync.md`。
 - **⚠️ A dead mail channel is not a dead content channel (2026-10-25, failure #62).**
   - When the email/SMTP channel has been down for weeks but the cron also has a healthy
     chat-platform `deliver` route, **push the content as a native file attachment on that
