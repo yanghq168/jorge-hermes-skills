@@ -1,7 +1,7 @@
 ---
 name: cron-job-debugging
 description: "Debug silently-failing Hermes cron jobs (no_agent script mode, scheduled prompt jobs, chained jobs). Diagnose 'Script not found', 'Blocked: script path resolves outside the scripts directory', silent no-op, exit-code-without-output, path-resolution failures, AND credential/SMTP delivery failures by reading scheduler output logs in ~/.hermes/cron/output/. Applies the script-path resolution rule (wrapper-file fix — absolute paths and symlinks are both rejected), the SMTP-credential deep-dive, and the local-fallback save pattern."
-version: 1.7.0
+version: 1.8.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -455,6 +455,27 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
   are two separate steps; a doc-driven workflow needs an explicit "did the
   previous session actually apply this?" verification step before trusting the
   reported state.
+- **🔴 2026-12-27 实测：上一会话的「交接清单」在 `jobs.json` 的 `last_error` 里 —— README 只是它的两个落点之一。**
+  当晚会话被额度掐断时，调度器把**最终报告全文**写进 `jobs.json` 的 `last_error`
+  （`"last_error": "RuntimeError: ## 📋 头条号日报…### ⚠️ 尚未完成（工具调用额度耗尽）\n1. …"`）
+  ⇒ **额度耗尽时，`last_error` 是唯一可靠的交接记录**（README 的 `### 内容修复` 子段落恰恰会整段缺失）。
+  - **开场动作**：读 `jobs.json` 里本 job 的 `last_error`，找「尚未完成 / 待落盘 / ⏳」小节
+    ⇒ 拿到上一晚的**逐项交接清单**（每项都带一个可判定的状态）。
+  - **逐项核验，不许继承结论**：措辞「已修复 X」⇒ 跑 `diff <上一晚备份> <当前文件>` + `grep -c 旧串/新串`；
+    措辞「未落盘 / 未处理」⇒ 直接读当前源文件确认缺陷**仍在** ⇒ **当晚会话必须补做**。
+  - **实测**：12-26 留下 4 项 ⇒ 当晚核出**2 项确实未落盘**（已补做落盘），2 项已核验落盘。
+  - ⚠️ 这与「README 的『本会话改动』块是声明不是证据」同源，区别是**粒度从文件级降到「整张清单级」**。
+  - 完整读取配方 + 逐项核验表 → `references/session-handoff-and-pre-post-edit-diff.md` §1。
+- **🔴 2026-12-27 实测：检查器命中数变多时，先跑「改动前/改动后差分」再决定改谁。**
+  「命中数变多」有两种**方向相反**的可能：① 我的改动引入了新缺陷 ② **我这次的调用口径变了**
+  （多传了 `--extensions` / 换了源文件组合）⇒ 不做差分就会去改本来正确的文案。
+  - **配方**：把**改动前的备份**复制到临时目录跑一遍，再跑当前版本，逐字 diff 两份输出。
+    ⚠️ **头条号选题池是三文件拼装**（主文件 + `toutiao_topics_extra.py` + `toutiao_story_extensions.py`）
+    ⇒ **少复制任何一个 ⇒ 差分无效**（当晚就踩了：只复制 2 个文件 ⇒ 备份侧报「3 处」、
+    当前侧报「8 处」⇒ 看起来像引入了 5 处，实际只是少加载了 4 个方向）。
+    ⇒ **差分的前提 = 前后两次的「输入集合」完全一致**。
+  - **⚠️ 手工 stub 会报错、真实备份但少复制文件会静默少覆盖** ⇒ 后者更危险（安静地给出错误结论）。
+  - 完整配方（三文件复制 + 命中总数/规则名分布/逐字 diff 三项对照）→ `references/session-handoff-and-pre-post-edit-diff.md` §2。
 - **⚠️ A `no_agent` job that has NEVER succeeded looks like "the script is
   broken" but isn't.** Count the failures before investigating the script
   body: `ls ~/.hermes/cron/output/<job_id>/*.md | wc -l` vs
@@ -1192,6 +1213,7 @@ Related case-detail references:
 - `references/toutiao-cron-outage-2026-08.md` — the original outage (Cases A–F)
 - `references/toutiao-cron-outage-2026-09.md` — continuation log (Cases S+, failure #34+)
 - `references/toutiao-cron-outage-2026-10-week4.md` — Cases X/Y/Z (failure #59+)
+- `references/session-handoff-and-pre-post-edit-diff.md` — **跨会话交接清单的读取与逐项核验**（`jobs.json` 的 `last_error` = 额度耗尽时唯一可靠的交接记录）+ **「改动前/改动后差分」证明编辑没引入新命中**（含「三文件拼装少复制一个 ⇒ 差分无效」的坑）
 - **内容侧参考（`content-platforms`）** — 完整清单见 `references/content-side-cross-references.md`。要点：
   `topic-pool-rotation-and-length-engineering.md`（池子/LRU/字数/`str.format()` 静默丢弃）、
   `orphan-extensions-and-hand-arithmetic-audit.md`（孤儿扩写 + 人工算账）、
