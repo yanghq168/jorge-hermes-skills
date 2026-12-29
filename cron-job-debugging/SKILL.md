@@ -1157,6 +1157,20 @@ python3 ~/.hermes/skills/cron-job-debugging/scripts/resend_outbox_html.py toutia
 「连续 N 晚（累计 M 次失败；每晚 K 个脚本各失败一次）」—— because at 10 scripts/night the
 raw failure count is ~10× the night count and two unlabelled "N"s make the report look unreliable.
 
+**🔴 2026-12-29 实测：N≥100 的「跳过探针」规则有一个例外 —— 「凭据是否被轮换」是唯一可能变化的变量时，探针仍有价值。**
+「跳过探针」的理由是「凭据状态一周没变，重跑只是烧 token 确认 README 已写的事」。
+但当**用户可能刚刚在 QQ 后台重新生成了授权码却没写回配置文件**时，探针能回答一个
+**新问题**：「我该告诉用户'还没轮换'，还是'已经轮换但没写进两个配置文件'」——
+这两者的用户动作完全不同（前者去生成授权码，后者去改文件）。
+- **当晚（连续第 127 晚）**：跑了探针（`probe_smtp.py`）⇒ 仍是 **Case B**（EHLO 成功、
+  AUTH 阶段服务端静默关闭连接）⇒ 确认**授权码未轮换** ⇒ 报告里给出「重新生成授权码」的动作。
+- ⇒ **判别口诀**：探针值得跑，当且仅当它能区分**两个不同的用户动作**。
+  只为确认「还是同一个失败模式」而跑 ⇒ 跳过。
+  为区分「凭据没轮换」vs「轮换了但没写回配置」而跑 ⇒ **跑**（成本 1 次工具调用，收益 = 报告结论精确）。
+- ⚠️ 与「Case R / 0 次重跑生产脚本」**不冲突**：探针（`probe_smtp.py`）只做一次 AUTH 握手，
+  **不调用生产脚本的入口函数** ⇒ 不生成产物、不污染 history、不触发重复投递。
+  ⇒ **禁用探针 ≠ 禁用生产脚本；两者是不同的副作用面。**
+
 The 4-line terse dispatch (Case H shape):
 
 ```
