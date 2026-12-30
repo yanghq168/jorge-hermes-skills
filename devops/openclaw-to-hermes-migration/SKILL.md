@@ -341,3 +341,23 @@ credential plumbing). Runtime behaviour belongs to the skills above.
 
 - `hermes-agent` — Hermes setup, CLI, and configuration
 - `hermes-agent-skill-authoring` — Writing valid SKILL.md files
+
+---
+
+## 🔧 迁移后的自查清单（把「迁移完成」也变成可验证的）
+
+迁移是**一次性转换**，但转换结果要**逐项验证**才算完成 —— 「脚本跑过了」不是证据，
+**读回目标文件才是事实**（同 `cron-job-debugging` 的「声明 ≠ 证据」纪律）。
+
+| # | 自查项 | 怎么验 |
+|---|---|---|
+| 1 | 没有残留的 `openclaw` / `clawhub` / `mcporter` 引用 | `grep -rn "openclaw"` + `grep -rn "clawhub"` + `grep -rn "mcporter"` 扫 `~/.hermes/skills/<migrated>/` ⇒ 应为 0（**SKILL.md 正文里提到这些词是正常的 —— 那是迁移说明本身**） |
+| 2 | 路径已从 `~/.openclaw/` 换成 `~/.hermes/` | `grep -rn "/root/.openclaw/"` ⇒ 应为 0 |
+| 3 | `crontab -l` 里**每条注释都有对应的可执行行** | `crontab -l` 去掉空行与 `#` 开头的行后，逐条对照注释找对应 schedule 行；注释有、行没有 = **装了但没生效**（见 Common Pitfalls 1a） |
+| 4 | cron 脚本在 **Hermes 调度器**里真的能跑 | 用调度器自己的入口验（`cron-job-debugging` §4 的 `_run_job_script` 配方）—— `ls` 只能证明文件在，不能证明调度器跑得起来 |
+| 5 | 凭据**没有**随代码迁移 | 跑 §7 的 permissions audit 清单（SSH / SMTP / Git / API token 各测一次） |
+| 6 | 迁移后的技能能加载 | `skill_view(name='<skill>')` |
+| 7 | Agent 角色在 `references/` 而非顶层技能 | `ls ~/.hermes/skills/agent-roles/references/` 应非空；顶层不应出现 `~/.hermes/skills/<role-name>/` |
+⚠️ **第 3 项与第 4 项最容易被跳过**：注释写好了、文件拷过去了、README 写着「已迁移」——
+但**调度器没装那一行**或**脚本路径解析不到**，结果就是「迁移成功但定时任务从来没跑过」。
+⇒ 迁移报告里必须写「**已验证 X 项 / 共 7 项**」，不要写「已迁移」。

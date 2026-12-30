@@ -622,3 +622,383 @@ SKILL.md 正文只保留**可执行规则**（每条 Pitfall 的粗体标题 + �
     assertion" rule (import once, print the key constant) live in `content-platforms`
     §J; (e) proving a behaviour change requires a **reverse control**, not just a
     passing post-fix run.
+
+
+---
+
+# 第二批下沉（2026-12-30 curator）：>900 字符的 18 条 Pitfall 完整叙事
+
+## §2026-12-15-实测-超限的可能是
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-15 实测：超限的可能是**别的**技能的 SKILL.md，而不只是本文件 —— 换工具即可写入。**
+  当晚要给 `content-platforms` 技能加一条通读链，发现它的 `SKILL.md` 已经是 **134,887 bytes**
+  （本晚改动**之前**就超了，**不是本晚造成的**）⇒ `skill_manage` 会报
+  `SKILL.md content is N characters (limit: 100,000)` 并**拒绝写入**。
+  - ❌ **不要在 `skill_manage` 上反复重试** —— 报错是**确定性的**（大小超限就是超限），
+    重试只会白烧工具调用额度（11-22 那晚正是这样耗尽 60/60 次迭代的）。
+  - ✅ **可行做法：改用通用 `patch` 工具**（`mode='replace'`，直接传文件路径）⇒ 绕开了
+    `skill_manage` 的长度校验，**当晚就是这样落盘的**（`grep -c` 回读确认）。
+  - ⚠️ **回读断言照做**：`patch` 之后必须 `grep -c "新串" 文件` 确认 = 1
+    （**不信工具返回的 success 字符串** —— 这与「不要相信脚本的 print 输出」同源）。
+  - ⚠️ **写完量一下体积**：改完再 `stat -c %s`，并把新体积记进 outbox README，
+    让下一任会话知道还剩多少余量。
+  - ✅ **中期该做的是压缩而不是绕过** —— **已于 2026-12-16 执行完毕**：
+    `content-platforms/SKILL.md`（137,720 → **87,110 bytes**）的 60KB 参考文件目录
+    已下沉为 `content-platforms/references/REFERENCE-INDEX.md`（正文只留一行式索引）；
+    `cron-job-debugging/SKILL.md`（96,874 → **79,818 bytes**）的 content-platforms 交叉参考长描述
+    已下沉为 `references/content-side-cross-references.md`。
+    ⇒ **两个技能现在都能用 `skill_manage` 直接写入**（此前都逼近/超过 100k 上限）。
+    ⚠️ **后续新增内容仍要保持这个纪律**：详细实录写 `references/`，正文只留跨会话硬规则
+    —— 否则下一任会话用 `skill_manage` 改这条线的文档会**直接失败**。
+  - **判别口诀**：`skill_manage` 报「content is N characters (limit: 100,000）」
+    ⇒ **文件太大，不是内容有问题** ⇒ 换 `patch` 工具写入，不要重试、不要改内容。
+
+
+## §last_status-error-cannot-distinguish-false-report-from-par
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **`last_status: error` cannot distinguish "false report" from "partial
+  success".** A `no_agent` script that produced its output but then failed
+  delivery exits non-zero — so the scheduler's `error` is *accurate*, yet the
+  work product is safe on disk. Verified 2026-10-28: `wechat-article-daily.py`
+  logs `❌ 邮件发送失败` **and** `✅ MD文件已生成`, and
+  `/home/ubuntu/article-wechat-*.md` has a fresh file every night, while
+  `jobs.json` shows `last_status: error`. **Always check for the artifact
+  before re-running** (`ls -lt ~/.hermes/cron/outbox/<platform>/*.html`,
+  `ls -lt /home/ubuntu/article-*.md`). If a product exists, the production
+  step succeeded — fix only the delivery channel, and do NOT re-run the
+  script (a second run generates different content and creates a second
+  backup). Three-way triage — false report / partial success / total failure —
+  in `references/no-agent-false-error-reporting.md`.
+
+
+## §2026-12-01-a-previous-session-s-README-entry-is-a-CLAIM-no
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-01: a previous session's README entry is a CLAIM, not evidence
+  — diff the source files.** The 2026-11-30 cron session diagnosed a real
+  content defect (cross-entry name collision), chose correct replacement names,
+  wrote the block-scoped replacement code into the skill's reference doc, and
+  wrote into the outbox README *"本会话改动 3 个生产源文件"* +
+  *"双向修复点断言 14/14 通过"*. **None of the renames landed.**
+  `diff <that session's backup> <current file>` returned **0 lines** for 2 of
+  the 3 files — only one typo fix in the third file was actually written. The
+  defect was still present the next night and had to be redone from scratch.
+  **Discriminator: for every source file the previous session claimed to
+  change, run `diff <previous-session backup> <current file>`. Zero-line diff
+  ⇒ that change never landed ⇒ treat it as unfixed and redo it.** Same root
+  cause as "don't trust a script's print output — grep it back":
+  **self-reports and documentation are second-hand descriptions; only a
+  read-back of the production file is fact.** Corollary: an assertion that
+  "passed" against a temp object proves nothing — it must run against the
+  production source (here `pool 老陶 == 10` would have failed immediately,
+  exposing the no-op).
+
+
+## §2026-12-02-已修复-is-a-state-to-RE-VERIFY-not-a-conclusion-to
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-02: "已修复" is a state to RE-VERIFY, not a conclusion to inherit.** The
+  2026-11-22 session fixed a title's **fact noun** (「婚前」→「要再婚」) but
+  left its **fact subject** wrong (「老伴」— the spouse had been dead 5 years;
+  the protagonist himself was remarrying). It then wrote the result into the
+  skill's reference doc as a **✅ exemplar**. The next session trusted that
+  label, skipped re-checking it, and the defect survived **11 nights** until
+  a hand read-through caught it. Two rules:
+  1. **A ✅ example in a reference document is not evidence of correctness** —
+     it's evidence that *someone wrote it down*. When writing a ✅ example,
+     note **which dimension was verified**, so a later session knows what is
+     still unverified.
+  2. **A string fixed in a previous session must re-pass the FULL check list**,
+     not just the check that originally caught it. The fix closed one hole and
+     may have left the neighbouring one open.
+  ⇒ **Corollary for the outbox README**: the "本会话改动" block is a claim too.
+  Verify it with a `diff` against the previous night's backup before treating a
+  defect as closed. See `references/case-log-chronic-outage.md` Case
+  Q-2026-12-02 and `references/outage-readme-template.md` (which already
+  requires marking un-landed edits as 「⏳ 待落盘」).
+
+
+## §2026-12-18-the-claim-vs-landed-check-has-a-FINER-granulari
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-18: the "claim vs landed" check has a FINER granularity than files — it is per FIELD, per DIRECTION.** The file-level `diff <上一晚备份> <当前文件>` discipline (§2026-12-01) caught a case where a whole file was never edited. But on 2026-12-18 a *content* session produced the finer-grained version: the README for 2026-12-13 claimed it had added a back-reference anchor to **two** directions (「房产纠纷…远居赡养…」) — it had actually only fixed **one**. The other direction's defect then survived **5 more nights**, and readers saw it on the night it was finally caught.
+  - **Why the file-level diff missed it**: the file *was* edited (one direction was fixed) ⇒ `diff` shows a non-empty diff ⇒ "the change landed" ⇒ false green.
+  - **The rule**: whenever a claim names **N subjects** (N directions / N fields / N checklist items / N tag words), verify **each subject separately** — a non-empty diff on the file only proves *at least one* landed.
+  - **Cheap recipe** (10 subjects ≈ 5 seconds):
+    ```bash
+    python3 - <<'PY'
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('ext', EXT_PATH)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    for d in ('房产纠纷', '远居赡养'):        # ← every subject named in the claim
+        print(d, '=>', m.STORY_EXTENSIONS[d][0].split('\n')[0][:60])
+    PY
+    ```
+  - **Report shape**: when you find a claim that only partly landed, say so explicitly — 「12-13 声称两个方向都加了回指锚点，实际只改了《房产纠纷》。《远居赡养》漏改，该缺陷又活了 5 晚。」 Naming the half-landed direction is what stops the next session from trusting the same claim a second time.
+
+
+## §2026-12-27-实测-上一会话的-交接清单-在-jobs-json-的-last_error-里-README
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-27 实测：上一会话的「交接清单」在 `jobs.json` 的 `last_error` 里 —— README 只是它的两个落点之一。**
+  当晚会话被额度掐断时，调度器把**最终报告全文**写进 `jobs.json` 的 `last_error`
+  （`"last_error": "RuntimeError: ## 📋 头条号日报…### ⚠️ 尚未完成（工具调用额度耗尽）\n1. …"`）
+  ⇒ **额度耗尽时，`last_error` 是唯一可靠的交接记录**（README 的 `### 内容修复` 子段落恰恰会整段缺失）。
+  - **开场动作**：读 `jobs.json` 里本 job 的 `last_error`，找「尚未完成 / 待落盘 / ⏳」小节
+    ⇒ 拿到上一晚的**逐项交接清单**（每项都带一个可判定的状态）。
+  - **逐项核验，不许继承结论**：措辞「已修复 X」⇒ 跑 `diff <上一晚备份> <当前文件>` + `grep -c 旧串/新串`；
+    措辞「未落盘 / 未处理」⇒ 直接读当前源文件确认缺陷**仍在** ⇒ **当晚会话必须补做**。
+  - **实测**：12-26 留下 4 项 ⇒ 当晚核出**2 项确实未落盘**（已补做落盘），2 项已核验落盘。
+  - ⚠️ 这与「README 的『本会话改动』块是声明不是证据」同源，区别是**粒度从文件级降到「整张清单级」**。
+  - 完整读取配方 + 逐项核验表 → `references/session-handoff-and-pre-post-edit-diff.md` §1。
+
+
+## §2026-12-27-实测-检查器命中数变多时-先跑-改动前-改动后差分-再决定改谁
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-27 实测：检查器命中数变多时，先跑「改动前/改动后差分」再决定改谁。**
+  「命中数变多」有两种**方向相反**的可能：① 我的改动引入了新缺陷 ② **我这次的调用口径变了**
+  （多传了 `--extensions` / 换了源文件组合）⇒ 不做差分就会去改本来正确的文案。
+  - **配方**：把**改动前的备份**复制到临时目录跑一遍，再跑当前版本，逐字 diff 两份输出。
+    ⚠️ **头条号选题池是三文件拼装**（主文件 + `toutiao_topics_extra.py` + `toutiao_story_extensions.py`）
+    ⇒ **少复制任何一个 ⇒ 差分无效**（当晚就踩了：只复制 2 个文件 ⇒ 备份侧报「3 处」、
+    当前侧报「8 处」⇒ 看起来像引入了 5 处，实际只是少加载了 4 个方向）。
+    ⇒ **差分的前提 = 前后两次的「输入集合」完全一致**。
+  - **⚠️ 手工 stub 会报错、真实备份但少复制文件会静默少覆盖** ⇒ 后者更危险（安静地给出错误结论）。
+  - 完整配方（三文件复制 + 命中总数/规则名分布/逐字 diff 三项对照）→ `references/session-handoff-and-pre-post-edit-diff.md` §2。
+
+
+## §2026-12-14-实测-README-追加必须包含-子段落-不能只-append-主体段
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-14 实测：README 追加必须包含 `### ` 子段落，不能只 append 主体段。**
+  当晚会话在「写好 `## 2026-12-14（持续中 — 第112天）` 主体段 + 回填 12-12/12-13 两段」
+  之后撞上工具调用额度上限 ⇒ **当天的「### 内容修复」子段落没来得及 append**，
+  下一会话读到 README 只看到「产物已生成 + 修复待生效」而看不到修了什么。
+  ⇒ **两条纪律**：
+  ① **README 追加要分两次**：内容审计**之前** append 主体段（保证当日不空档），
+     内容修复**完成之后**立刻 append `### ` 子段落 —— 但**两次之间不要让额度耗尽**。
+  ② **若额度紧张，宁可缩短内容审计也不要跳过子段落 append** ——
+     「持久化日志」是唯一不可再生的产物，而子段落里记的是**下一会话唯一能依赖的状态**
+     （修了什么、验证到哪、什么时候生效）。
+  ⚠️ **回填历史段时同理**：12-14 那晚回填了 12-12 / 12-13 两段主体，
+  但两段的 `### 内容修复` 子段落仍缺失 ⇒ 回填历史段时**必须从
+  `~/.hermes/cron/output/<job_id>/*.md` 里把当晚会话报告中的「内容修复」段落一起抠出来补上**，
+  否则那段历史只剩骨架。
+
+
+## §Case-K-IP-level-AUTH-block-is-NOT-reproducible-on-this-dep
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **⚠️ Case K ("IP-level AUTH block") is NOT reproducible on this deployment — never cite
+  it without a fresh raw-socket control test.** Originally "discovered" 2026-09-11 (failure
+  #17) from `server.login(good_pass)` and `server.login(wrong_pass)` both returning
+  `SMTPServerDisconnected("Connection unexpectedly closed")` in ~0.6s with no `reply:` line
+  and no 535, which looked like QQ rejecting AUTH from this IP before credential validation.
+  **Disproven 2026-10-20 (failure #57):** a raw socket + manual `AUTH LOGIN` probe against
+  smtp.qq.com:465 produced a complete, explicit transcript — `220` banner,
+  `250-AUTH LOGIN PLAIN XOAUTH XOAUTH2`, `334 VXNlcm5hbWU6`, `334 UGFzc3dvcmQ6`, then
+  **`535 Login fail. Account is abnormal, service is not open, password is incorrect, login
+  frequency limited, or system is busy.`** TCP and TLS are healthy; QQ does validate the
+  credential and returns Case A (explicit 535). The reason `smtplib.login()` appears to
+  "hide" the 535 is purely client-side: `smtplib` tries AUTH PLAIN, gets the 535, retries AUTH
+  LOGIN, and the second attempt's abrupt teardown surfaces as `SMTPServerDisconnected`.
+  That exception is a **symptom of smtplib's retry logic**, not evidence of an IP block.
+  **Operational rule:** never conclude "IP-level block" from `SMTPServerDisconnected`
+  alone. Drive the session yourself — `socket.create_connection()` + `ssl.wrap_socket()`,
+  then send `AUTH LOGIN`, base64 username, base64 password, printing every server line. If a
+  `535` appears, the credential is dead; the fix is regenerating the auth code, full stop.
+  Full transcript + the raw-socket recipe: `references/smtp-credential-failure-case-study.md`.
+
+
+## §飞书-message-get-回查在本-SDK-版本有三处-API-差异-2026-11-03-实测
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **⚠️ 飞书 `message.get` 回查在本 SDK 版本有三处 API 差异（2026-11-03 实测）**：想确认备用通道「真的送达」而不是「脚本说送达」，必须回查消息。踩到的三个坑：**① `message.get` 是同步方法**（`await` 会报 `TypeError: object GetMessageResponse can't be used in 'await' expression`）；**② `success`/`code`/`msg` 是属性不是方法**（`resp.success()` 会报 `'int' object is not callable`）；**③ `data.items` 是 `Message` 对象不是 dict**（`it.get('msg_type')` 会报 `'Message' object has no attribute 'get'`）。`body.content` 里能看到 `{"file_key": "...", "file_name": "20261103_2030_房产纠纷.html"}` —— 用 `file_name` 核对「送达的是不是今夜那份」，比只看 `msg_type=file` 更可靠。
+  - **已固化为 `~/.hermes/cron/scripts/_verify_feishu_msg.py`**（venv python 执行，`python3 _verify_feishu_msg.py <message_id>`）—— 以后每晚可直接回查，不用每次重写这段踩坑代码。
+  - **注意 `create_time` 是毫秒时间戳**（如 `1793709006972`），不是秒。
+
+
+## §2026-12-20-实测-修-一个来源-不等于修好-枚举值的
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-20 实测：修「一个来源」不等于修好 —— 枚举值的**所有**写入路径（Case Y 的修复被第二条路径推翻）**
+  - 场景：飞书 cron **报告正文**投递连续失败 **307 次 / ~7 个月**（2026-05-27 → 12-20），
+    错误恒为 `[99992402] field validation failed`；而**同一条消息里的 HTML 附件却每次都送达**
+    ⇒ 用户收得到内容、永远收不到「解释发生了什么」的日报。
+  - **根因链（两条来源，Case Y 只清了第一条）**：
+    `feishu.py:3040` 把 `root_id`（消息 id）当 thread_id → `sessions.json` 的
+    `origin.thread_id`（**来源 A**）→ `channel_directory.py::_build_from_sessions` 拼成
+    `oc_...:om_...` 复合 id → `channel_directory.json`（**来源 B**）→
+    `scheduler.py::_resolve_single_delivery_target` 里 `resolve_channel_name()` 对显式
+    `oc_...` 做**前缀匹配**命中复合 id ⇒ **把坏 thread_id 又灌回投递目标**
+    ⇒ 适配器走 `receive_id_type=thread_id` ⇒ 飞书拒收。
+    ⚠️ **目录是 5 分钟 TTL 的派生缓存**（`gateway/run.py` 的 `CHANNEL_DIR_EVERY = 5`）
+    ⇒ 只改 `jobs.json` 会被下一次重建覆盖 ⇒ **必须同时修生产者（`sessions.json` / 上游 adapter）**。
+  - **通用纪律**：**凡是「一个值被多处写入」的 bug，修其中一处 ≠ 修好。**
+    收尾前必须**枚举出所有能把这个值写进投递目标的路径**，要么全清、要么直接修生产者。
+  - **判据要断言「解析结果」而不是「配置」** —— `jobs.json` 是投递解析的**输入**不是输出：
+    ```python
+    from cron.scheduler import _resolve_delivery_targets
+    # 断言每个 job 的 thread_id is None，而不是断言 jobs.json 里写着什么
+    ```
+    ⇒ 「显式指定了不带 thread 的 target」**仍可能被下游前缀匹配重新加上 thread**。
+  - **诊断配方（错误码点名了字段却不说哪个值时）**：**一次只变一个变量的探针矩阵**打真实 API
+    （纯文本 / 中文 / post+md / 表格 / 代码块 / **真实日报全文** 全部 `success=True`，
+    而「同一内容 + `metadata={"thread_id": ...}`」→ `99992402`）⇒ **先怀疑路由元数据
+    （chat_id / thread_id / reply_to），别先怀疑 payload**。
+  - ⚠️ **「同 chat、同 job、同一晚，两条路径两种结局」** = 附件（`msg_type=file`，无 thread）成功、
+    正文（`msg_type=post`，有 thread）失败 ⇒ **两条路径必须各自验证**，一条通不代表另一条通。
+  - 完整实录：`references/feishu-channel-directory-thread-injection.md`
+    （含 Case Y 原参考文件顶部的「修复不完整」警告）。
+
+
+## §2026-12-25-实测-新落地的审计脚本可能
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-25 实测：新落地的审计脚本可能**从未真正跑过** —— 「脚本存在 + 语法正确」≠「规则已生效」。**
+  当晚首跑 `scripts/scan_image_presence_and_collision.py` 直接崩：`AttributeError: 'SequenceMatcher' object has no attribute 'get_ratio'` ⇒
+  **该脚本自 2026-12-24 新增以来一次都没跑成功** ⇒ 缺陷族七十九/八十（配图在场链 / 篇内配图撞车）
+  这两个新缺陷族的自动探测**一直是 0 覆盖**，而当晚五连绿照常报「全绿」。
+  - **根因**：`difflib.SequenceMatcher` 的比率方法名是 **`.ratio()`**，脚本写成了 **`.get_ratio()`** ⇒
+    `py_compile` 通过、usage 说明写得很完整，**但没有任何一条检查覆盖到这一行**。
+  - **⇒ 纪律（新脚本落地必做）**：① 首次运行必须**真的跑一次**，看 stdout 有没有内容 ② **必须做反向验证** ——
+    造一个已知有缺陷的假池，断言脚本**确实会 fire** 并报出规则名（只跑干净内容 exit 0 证明不了任何事）
+    ③ 退出码语义照旧：**stderr 有 traceback ⇒ 工具自己坏了**（别改文案），先修工具。
+  - **⏳ 常见写法错法速查**：`difflib.SequenceMatcher(...).ratio()`（✅）/ `.get_ratio()`（❌ 不存在）；
+    `set` 无 `.get()`；`dict.get` 返回 `None` 不报错 ⇒ 静默失效。
+
+
+## §2026-12-25-实测-相似度类检测必须先剥掉-全池样板词-否则离群判据失效
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-25 实测：相似度类检测必须先剥掉「全池样板词」—— 否则离群判据失效。**
+  当晚配图撞车检测首跑报 2 处命中（相似度 0.665 / 0.633），逐条核对**全是假阳性**：
+  两张图画面完全不同（老人坐窗边 vs 老人睡折叠床），**但每条 prompt 末尾都带同一段样板尾巴**
+  （`documentary photography, no text, 16:9 --ar 16:9 --v 6`）。
+  - **实测数据**：全池 60 条 prompt 里 `16:9`/`no`/`text`/`--ar`/`--v` 出现率 **100%**，`documentary` **98%**，
+    `photography` 88%，`chinese` 87% ⇒ 这段公共尾巴把**任意两张**图的相似度抬高 0.1～0.2
+    ⇒ **离群判据（最高分 vs 次高分的差值）被样板词主导 ⇒ 失效**。
+  - **⇒ 修法**：先统计「全池出现率 ≥ 70% 的 token」= 样板词集合，**剥离后再算 ratio**
+    ⇒ 命中从 2 处降到 1 处（0.665→0.554、0.633→0.519），假阳性消除。
+  - **⚠️ 通用判据**：任何**文本相似度**类检测（配图 / 标题 / 段落）都要问一句
+    **「这个分数里有多少是公共样板贡献的？」** —— 否则阈值再调也是错的。
+    同族教训：「阈值写死」和「样板词未剥离」是**两个独立**的失效源。
+
+
+## §2026-12-26-实测-额度耗尽时的-落盘优先级-先落-读者可见硬伤-文风层缺陷可延后-但必须标-待落盘
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-12-26 实测：额度耗尽时的「落盘优先级」—— 先落「读者可见硬伤」，文风层缺陷可延后，但必须标「⏳ 待落盘」。**
+  当晚工具调用额度在内容审计后耗尽，状态是：**配图侧 2 处修复已落盘**（读者能直接看见的矛盾），
+  而**一处文风层复读未落盘**（同一修辞骨架在 4 个结论字段反复）。
+  - **优先级序**：① 配图/标题/正文的事实矛盾（读者一眼看见）→ 必须落盘 ② 承诺/数字/人数链断裂（读者会算账）
+    → 必须落盘 ③ 文风层复读（读者觉得「啰嗦」但不影响理解）→ **可延后到下一会话**。
+  - **延后的前提是必须留下可执行的交接**，否则下一会话读到「全绿」就当状态是绿的：
+    ① README 标「⏳ 待落盘」+ **写明下次生效轮次**（哪个方向、哪一轮会抽到）
+    ② README 必须有 `### 内容修复` 子段落（只 append 主体段 ⇒ 下一会话看不到修了什么）
+    ③ **末次改动之后的复验必须显式写「未完成」**（与 §K「末次改动未复验」同族）——
+      当晚新增了 2 处配图修改之后**尚未重跑**全套检查器 ⇒ 不能声称全绿。
+  - **⚠️ 报告纪律**：宁可写「3 项未完成，第 4 项已落盘并回读确认」，
+    也不要写「全部修复完成」—— 后者会让下一会话跳过补跑。
+  - 内容侧的对应缺陷族与修法见 `content-platforms/references/semantic-echo-and-multipass-fix-desync.md`。
+
+
+## §Cheap-proof-that-the-script-fired-exactly-once-check-the-c
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **✅ Cheap proof that the script fired exactly once — check the crontab log + the
+  outbox together (2026-11-05).** Two independent signals, both one-liners:
+  ```bash
+  grep "toutiao-article-daily" /var/log/syslog | grep "$(date +%Y-%m-%d)" | tail -3
+  ls -t ~/.hermes/cron/outbox/<platform>/*.html | head -1 | xargs stat -c '%y %n'
+  ```
+  If syslog shows **one** `CRON[...] CMD (python3 .../toutiao-article-daily.py ...)`
+  line dated today AND the newest outbox HTML is dated today, classic cron fired
+  exactly once → **0 runs allowed for the reporting session** (Case R). A single
+  `grep -c` on the log is enough to rule out a double-fire; don't guess.
+  Pair it with the outbox filename check (`YYYYMMDD_HHMM_<direction>.html` — one file
+  per night) to confirm no second product was generated.
+  Note the log line shows the **redirect target** (`>> .../logs/<script>.log`), so the
+  same log file is the place to read the night's stdout/stderr without re-running
+  anything.
+
+
+## §The-session-s-job-is-a-REPORT-not-a-run-verify-the-four-si
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **✅✅ The session's job is a REPORT, not a run — verify the four signals in one
+  pass, then spend the remaining budget on the product (2026-11-08 实测有效).**
+  For a classic-cron-fired content cron, the reporting session should open with a
+  **single combined check** rather than one probe at a time. The 2026-11-08 session
+  did exactly this and never re-ran the script:
+  ```bash
+  # ① 当晚是否已跑（syslog 只看今天这一行）+ 产物是否已落盘
+  grep "toutiao-article-daily" /var/log/syslog | grep "$(date +%Y-%m-%d)"
+  ls -la --time-style=full-iso ~/.hermes/cron/outbox/toutiao/ | grep "$(date +%Y%m%d)"
+  # ② 脚本自己的日志尾部（一次看到「选题 + 失败原因 + 落盘路径 + message_id」）
+  tail -40 ~/.hermes/cron/logs/toutiao-article-daily.log
+  # ③ 备用通道是否真的送达（抠出 message_id 回查，不要重跑脚本去拿）
+  python3 ~/.hermes/cron/scripts/_verify_feishu_msg.py <message_id>
+  # ④ 产物本身过一遍审计（注意单独看退出码，别用管道吞掉）
+  python3 ~/.hermes/skills/productivity/content-platforms/scripts/audit_rendered_article.py <html> --pool <pool>
+  ```
+  **信号①里的 `message_id` 已经出现在脚本日志尾部** —— 不用重跑脚本就能拿到它。
+  把它回查确认（`msg_type` / `deleted` / `file_name` 三项）才算「送达」，
+  然后才把剩余预算花在**通读 + 修复**上。
+  ⚠️ 这套顺序的价值在于：把「跑没跑/送没送到」（便宜、确定）先钉死，
+  剩下的额度全部用于「内容对不对」（贵、才是真正需要 agent 智力的部分）。
+
+
+## §2026-11-11-实测-即使-audit-lint-脚本-exit-全绿-备用通道已回查-送达-产物仍可能有三类
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🔴 2026-11-11 实测：即使 audit / lint / 脚本 exit 全绿 + 备用通道已回查
+  送达，产物仍可能有三类「跨字段·跨夜失配」硬伤** —— 那晚 `audit exit 0` /
+  `lint exit 0` / 脚本 exit 0 / 飞书 `message.get` 回查 `msg_type=file` +
+  `file_name` 全部正常，仍抓到跨夜同故事碰撞、钩子整句复读、金句标签对不上
+  实际出处 3 类读者可见缺陷。**根因是现有规则全都在查「单字段内的算式」或
+  「同一条内容内部的重复」，查不到「这条内容与另一条内容（另一晚）的关系」。**
+  通用教训：**审计工具全绿 ≠ 跨字段关系正确**；夜间内容 cron 的通读必须包含
+  **跨夜比对**（今晚的微头条 == 前/后几晚的长文？）+ **整句复读扫描**（钩子/
+  标题句在正文里逐字出现？）。检测与修复代码见
+  `productivity/content-platforms/references/cross-field-defect-detection.md`。
+
+
+## §2026-11-09-11-10-11-11-11-12-11-13-实测-这条顺序持续有效-连续-5-晚验证
+
+> **来源**：`cron-job-debugging/SKILL.md` 的 `## Pitfalls` 节，2026-12-30 由 curator 下沉。
+
+- **🆕 2026-11-09/11-10/11-11/11-12/11-13 实测：这条顺序持续有效（连续 5 晚验证）**。
+  当晚实测有效顺序（与 11-08 的差别只在第 ③ 步）：
+  1. **一条命令同时取四个信号**（syslog 当日行数 + outbox 落盘 + 脚本日志尾部 + 飞书回查）。
+     syslog `count=1` + outbox 当日只有一个产物 ⇒ **classic cron 恰好触发 1 次 ⇒ 本会话 0 次执行许可**（Case R）。
+  2. **回查送达用脚本自己日志里的 `message_id`** —— 从 `STANDBY_<日期>.txt` 或日志尾部抠，
+     再用 `_verify_feishu_msg.py` 回查 `msg_type=file` / `deleted=False` / `content.file_name=<今夜那份>`。
+     **`file_name` 比 `msg_type` 可靠**（能确认送的是不是今夜这一份）。
+  3. **立刻追加 README**（`## YYYY-MM-DD（持续中 — 第N天）`），并用 `grep -c "^## "` 核验标题数 +1。
+     11-09 实测：33 → 34（delta=1），无乱码字符。**这一步必须在内容审计之前做**——
+     内容修复最容易耗尽工具调用额度。
+  4. 然后才跑 audit / lint（退出码**单独看**），做手工通读，改源码，最后剪 outbox。
+  5. **README 追加完后再回填「修复后的复核」段落**（lint exit 0 / 假阳性检测 exit 0 /
+     定点断言条数 / 金句复读自查命中数 / 微头条字数区间 / 假阳性人工核对结论），
+     再核验一次标题数 —— **同一天不要新增第二个 `## ` 标题**，把复核写进当天段落里。
