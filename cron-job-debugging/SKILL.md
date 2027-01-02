@@ -384,7 +384,23 @@ ls -t ~/.hermes/cron/output/<job_id>/ | head -1 | xargs -I {} cat ~/.hermes/cron
 - **Multiple jobs can hit the same bug at once.** When one cron job's script
   path is wrong, check whether other jobs use the same path pattern — they
   almost certainly do. Fix all of them in one pass.
-- **🔴 2026-11-18: the "three fixes" for script-path resolution were two-thirds
+- **🔴 2027-01-02 实测：证明「今晚只跑了一次」时，syslog 的 grep 必须锚到 `CRON` 那一行。**
+  - 标准配方 `grep "toutiao-article-daily" /var/log/syslog | grep "$(date +%F)" | wc -l`
+    在**本部署会返回 3 而不是 1** ⇒ ❌ **假的**。原因是 syslog 是全系统共享日志，
+    `hermes[...]` 行里会带上我刚才 grep 的**关键词本身**（工具调用错误输出被写进 syslog）
+    ⇒ **任何「关键词 + 日期」grep syslog 的写法都会把自己的调试痕迹算进去。**
+  - ✅ **正确口径**：`grep "CRON.*<脚本名>" /var/log/syslog | grep "<日期>" | wc -l`
+    （`CRON.*` 锚点排除应用日志行；再锚 `CMD (` 更稳）。
+  - ⚠️ **但更稳的是不依赖 syslog**：用**三信号交叉** ——
+    ① 真正的 CRON 触发行 = 1 ② 当日产物数 = 1 ③ history 当日条目数 = 1
+    （产物与 history 是脚本跑过的**直接后果**，syslog 会轮转也会被污染）。
+  - ⚠️ **第四个坑**：`grep -c "<标题>" outbox/../logs/<script>.log` 返回**几十次**也**不代表今晚跑了多次** ——
+    日志是**累积**的，且 2026 年 6 月（去重上线前）同一标题被反复投递过。
+    ⇒ 判别必须带**日期上下文**：`grep -B6 "日期：2027年01月02日" <log> | grep -c "<横幅>"`。
+  - **代价**：把「1 次」报成「3 次」会摧毁整个报告的可信度 ⇒ 用户会以为 cron 在重复投递
+    ⇒ **一个纯测量口径的 bug 制造了一个真实的生产事故。**
+  - 📄 完整实录 → `references/run-once-proof-and-syslog-grep-traps.md`
+- **🔴 2026-11-18: the "three fixes" for script-path resolution were two-thirds wrong.**
   wrong.** Absolute path ⇒ tool rejects it; symlink ⇒ scheduler's `resolve()`
   guard blocks it AND it splits the script's state file into two. The
   **wrapper-file** approach is the one that actually works. Read §4 before
@@ -1133,6 +1149,7 @@ Related case-detail references:
 - `references/toutiao-cron-outage-2026-09.md` — continuation log (Cases S+, failure #34+)
 - `references/toutiao-cron-outage-2026-10-week4.md` — Cases X/Y/Z (failure #59+)
 - `references/session-handoff-and-pre-post-edit-diff.md` — **跨会话交接清单的读取与逐项核验**（`jobs.json` 的 `last_error` = 额度耗尽时唯一可靠的交接记录）+ **「改动前/改动后差分」证明编辑没引入新命中**（含「三文件拼装少复制一个 ⇒ 差分无效」的坑）
+- `references/run-once-proof-and-syslog-grep-traps.md` — **「今晚只跑了一次吗」的取证口径**（2027-01-02 实测）：① **syslog 的 grep 必须锚到 `CRON.*`** —— 标准写法 `grep "<脚本名>" /var/log/syslog | grep "<日期>"` 在本部署会返回 **3 而不是 1**，因为 syslog 里 `hermes[...]` 行会带上**我自己刚才 grep 的关键词**（工具报错被写进 syslog）⇒ **假阳性**；② **更稳的是三信号交叉**（真正的 CRON 触发行 / 当日产物数 / history 当日条目数）；③ **第四个坑**：`grep -c "<标题>" <累积日志>` 返回几十次**不代表今晚跑了多次** —— 日志是累积的，且 2026-06 去重上线前同一标题被反复投递过 ⇒ 判别必须带**日期上下文**。⚠️ **代价**：把「1 次」报成「3 次」会摧毁报告可信度 ⇒ 用户会以为 cron 在重复投递 ⇒ **一个测量口径 bug 制造了一个真实生产事故**
 - **内容侧参考（`content-platforms`）** — 完整清单见 `references/content-side-cross-references.md`。要点：
   `topic-pool-rotation-and-length-engineering.md`（池子/LRU/字数/`str.format()` 静默丢弃）、
   `orphan-extensions-and-hand-arithmetic-audit.md`（孤儿扩写 + 人工算账）、
